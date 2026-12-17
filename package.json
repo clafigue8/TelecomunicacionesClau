@@ -1,0 +1,10 @@
+{
+  "name": "telecomall",
+  "private": true,
+  "type": "module",
+  "description": "Sitio estático para aprender telecomunicaciones. Node solo hace falta para ejecutar las pruebas.",
+  "scripts": {
+    "test": "node tests/calc.test.mjs && node tests/content.test.mjs && node tests/store.test.mjs",
+    "start": "python3 -m http.server 8080"
+  }
+}
