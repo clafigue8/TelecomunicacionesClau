@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Aprende telecomunicaciones de forma interactiva: 32 módulos, 24 simuladores, problemas con solución, diagnóstico adaptativo, repaso espaciado y tutor.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f1f6ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131a2b" media="(prefers-color-scheme: dark)">
+<title>TeleClau · Aprende telecomunicaciones</title>
+<link rel="icon" type="image/svg+xml" href="assets/icon/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="TeleClau">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="wrap">
+  <div class="hero">
+    <div class="top">
+      <div>
+        <h1><a href="#inicio" class="brand" title="Ir al inicio">Tele<span>Clau</span></a></h1>
+        <p class="tag">Telecomunicaciones de la A a la Z, aprendiendo con las manos.</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="label">XP</span><b id="xp">0</b></div>
+        <div class="stat"><span class="label">Racha</span><b id="streak">0</b></div>
+        <div class="stat"><span class="label">Ruta</span><b id="planpct">0%</b></div>
+        <div class="stat"><span class="label">Nivel</span><b id="lvl">—</b></div>
+      </div>
+    </div>
+    <div class="ruler" id="ruler" aria-label="Progreso por fases"></div>
+  </div>
+</header>
+
+<nav><div class="wrap tabs" id="tabs">
+  <a href="#inicio">Inicio</a><a href="#ruta">Ruta</a><a href="#diagnostico">Diagnóstico</a><a href="#lab">Laboratorio</a><a href="#practica">Práctica</a><a href="#tarjetas">Tarjetas</a><a href="#formulas">Fórmulas</a><a href="#tutor">Tutor</a><a href="#recursos">Recursos</a><a href="#ajustes">Ajustes</a>
+</div></nav>
+
+<main class="wrap">
+  <section class="view" id="v-inicio" hidden></section>
+  <section class="view" id="v-ruta" hidden></section>
+  <section class="view" id="v-modulo" hidden></section>
+  <section class="view" id="v-diagnostico" hidden></section>
+  <section class="view" id="v-lab" hidden></section>
+  <section class="view" id="v-practica" hidden></section>
+  <section class="view" id="v-tarjetas" hidden></section>
+  <section class="view" id="v-formulas" hidden></section>
+  <section class="view" id="v-tutor" hidden></section>
+  <section class="view" id="v-recursos" hidden></section>
+  <section class="view" id="v-ajustes" hidden></section>
+  <noscript><p class="panel">TeleClau necesita JavaScript activado.</p></noscript>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

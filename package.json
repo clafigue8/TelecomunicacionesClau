@@ -1,0 +1,10 @@
+{
+  "name": "teleclau",
+  "private": true,
+  "type": "module",
+  "description": "Aplicación interactiva para aprender telecomunicaciones (sitio estático).",
+  "scripts": {
+    "test": "node tests/contenido.test.mjs && node tests/dsp.test.mjs && node tests/motor.test.mjs",
+    "serve": "python3 -m http.server 8000"
+  }
+}
