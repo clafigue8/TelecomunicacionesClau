@@ -7,6 +7,7 @@ Aplicación web interactiva para aprender **telecomunicaciones de principio a fi
 | Sección | Qué hace |
 |---|---|
 | **Inicio** | Saludo, dato curioso del día, siguiente módulo, repasos pendientes, problema del día y progreso por fase con la actividad de las últimas dos semanas. |
+| **Temario** | Los 61 temas de las dos apps como tarjetas de colores, una por día (DÍA 1 a DÍA 61), agrupadas por fase y con buscador. Cada tarjeta abre una ficha de consulta: lo esencial, fórmulas, ejemplo resuelto y error típico, con enlaces al módulo, al laboratorio y al tutor. Se puede marcar el día como estudiado e imprimir o guardar en PDF. |
 | **Ruta** | 32 módulos en 6 fases. Cada uno trae teoría, fórmulas clave, un ejemplo resuelto, el error típico, un laboratorio relacionado, problemas y un test. Con un 80 % el módulo queda completado. |
 | **Diagnóstico** | Test adaptativo de 10 a 18 preguntas (modelo de respuesta al ítem de 3 parámetros) que estima tu nivel: básico, intermedio, avanzado o experto, y te dice qué módulos repasar. |
 | **Laboratorio** | 24 simuladores: síntesis de Fourier, decibelios, ruido en cascada (Friis), AM, FM con Bessel, superheterodino, muestreo y aliasing, codificación de línea y diagrama de ojo, constelaciones con ruido, Shannon y BER, Hamming y CRC, OFDM, carta de Smith, arreglos de antenas, presupuesto de radioenlace con Fresnel, presupuesto óptico/GPON, encapsulado, subredes y VLSM, Dijkstra paso a paso, congestión TCP, Erlang B, reuso celular, órbitas satelitales y Diffie-Hellman con SHA-256. |

@@ -26,3 +26,5 @@ Este archivo guarda las instrucciones de la dueña del proyecto para que cualqui
 
 1. 2026-12-17 — Crear el repositorio con todas las temáticas de telecomunicaciones y una app interactiva al estilo del proyecto de inglés.
 2. 2026-12-17 — «Ambas»: conservar las dos versiones (TeleClau y Telecomall) en un solo sitio, combinando lo mejor de cada una. Se añadieron a TeleClau el simulacro de examen, los 5 modos del tutor y los recursos de Telecomall, y Telecomall completa en `telecomall/`.
+3. 2026-12-17 — «Ponlo en el repositorio telecomunicacionesclau»: la versión combinada va también a la rama principal (`claude/awesome-hawking-069ps8`), que es la que publica GitHub Pages.
+4. 2026-12-17 — Un temario visual como una cuadrícula de tarjetas de colores con «DÍA N» (a partir de una imagen de ejemplo), con todos los temas de los dos temarios y fichas para consultarlos en la práctica. Pestaña «Temario».

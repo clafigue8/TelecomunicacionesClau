@@ -9,9 +9,11 @@ import { h, alRedimensionar } from "./labkit.js";
 import * as E from "./engine.js";
 import { rng } from "./dsp.js";
 import { ask, getKey, setKey, errorText, MODEL } from "./claude.js";
+import { TEMAS as TA_TEMAS, FASES as TA_FASES } from "../telecomall/js/data/index.js";
 
 const LABS = [...LABS_A, ...LABS_B];
 const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const modById = (id) => MODULOS.find((m) => m.id === id);
 const labById = (id) => LABS.find((l) => l.id === id);
 const BANCO = MODULOS.flatMap((m) => m.quiz.map((q, i) => ({ ...q, mod: m.id, key: `q:${m.id}:${i}` })));
@@ -19,7 +21,7 @@ const shuffle = (a, r = Math.random) => { a = a.slice(); for (let i = a.length -
 
 /* ===================== Estado ===================== */
 const KEY = "teleclau:v1";
-const BASE = { xp: 0, racha: 0, ultimoDia: null, mejorRacha: 0, minutos: 0, hechos: {}, quiz: {}, srs: {}, diag: null, labs: [], resueltos: 0, cat: "Todas", dir: "termino", tema: "auto", actividad: {}, tutor: [], examenes: [], modoTutor: "profe" };
+const BASE = { xp: 0, racha: 0, ultimoDia: null, mejorRacha: 0, minutos: 0, hechos: {}, quiz: {}, srs: {}, diag: null, labs: [], resueltos: 0, cat: "Todas", dir: "termino", tema: "auto", actividad: {}, tutor: [], examenes: [], modoTutor: "profe", dias: {}, origen: "todos" };
 let S = load();
 function load() {
   try { return { ...BASE, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { ...BASE }; }
@@ -67,15 +69,15 @@ function stats() {
 }
 
 /* ===================== Router ===================== */
-const VISTAS = ["inicio", "ruta", "modulo", "diagnostico", "lab", "practica", "examen", "tarjetas", "formulas", "tutor", "recursos", "ajustes"];
+const VISTAS = ["inicio", "temario", "ficha", "ruta", "modulo", "diagnostico", "lab", "practica", "examen", "tarjetas", "formulas", "tutor", "recursos", "ajustes"];
 let limpiar = [];
 function ruta() {
   limpiar.forEach((f) => f()); limpiar = [];
   const [v, arg] = (location.hash.slice(1) || "inicio").split("/");
   const vista = VISTAS.includes(v) ? v : "inicio";
   document.querySelectorAll("section.view").forEach((s) => (s.hidden = s.id !== "v-" + vista));
-  document.querySelectorAll("#tabs a").forEach((a) => { const t = a.getAttribute("href").slice(1); t === (vista === "modulo" ? "ruta" : vista) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
-  ({ inicio: vInicio, ruta: vRuta, modulo: () => vModulo(arg), diagnostico: vDiag, lab: () => vLab(arg), practica: vPractica, examen: vExamen, tarjetas: vTarjetas, formulas: vFormulas, tutor: vTutor, recursos: vRecursos, ajustes: vAjustes })[vista]();
+  document.querySelectorAll("#tabs a").forEach((a) => { const t = a.getAttribute("href").slice(1); t === (vista === "modulo" ? "ruta" : vista === "ficha" ? "temario" : vista) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
+  ({ inicio: vInicio, temario: vTemario, ficha: () => vFicha(arg), ruta: vRuta, modulo: () => vModulo(arg), diagnostico: vDiag, lab: () => vLab(arg), practica: vPractica, examen: vExamen, tarjetas: vTarjetas, formulas: vFormulas, tutor: vTutor, recursos: vRecursos, ajustes: vAjustes })[vista]();
   const act = document.querySelector("#tabs a[aria-current]"); if (act) act.scrollIntoView({ block: "nearest", inline: "center" });
   scrollTo(0, 0);
 }
@@ -397,6 +399,78 @@ function vFormulas() {
   pintar();
 }
 
+/* ===================== Temario visual (fichas de consulta) ===================== */
+// Un plan de días que junta los dos temarios por fase: primero los módulos de TeleClau y luego los temas de Telecomall.
+const COLORES = [["#f9c9d4", "#3a1d28"], ["#bcdcf5", "#13293d"], ["#c6ebcf", "#16301e"], ["#fbd9a5", "#3b2708"], ["#9fb8d6", "#10213a"],
+  ["#b98c74", "#fff"], ["#3f9e93", "#fff"], ["#5b8de0", "#fff"], ["#d9d2f3", "#241c45"], ["#f7e48a", "#3a3207"], ["#3d6f7d", "#fff"], ["#262a3a", "#fff"], ["#5fae6b", "#fff"], ["#ef8a5b", "#fff"]];
+const FICHAS = (() => {
+  const out = [];
+  for (const f of FASES) {
+    for (const m of MODULOS.filter((x) => x.fase === f.n)) out.push({ key: "tc:" + m.id, app: "TeleClau", fase: f.n, icono: m.icono, titulo: m.titulo, resumen: m.resumen,
+      teoria: [["Lo esencial", m.teoria]], formulas: m.formulas.map(([n, fx]) => [fx, n]), ejemplo: m.ejemplo, error: m.error,
+      lab: m.lab ? "#lab/" + m.lab : null, abrir: "#modulo/" + m.id, tutor: "#tutor/" + m.id });
+    for (const t of TA_TEMAS.filter((x) => x.fase === f.n)) out.push({ key: "ta:" + t.id, app: "Telecomall", fase: f.n, icono: t.icono, titulo: t.titulo, resumen: t.resumen,
+      teoria: t.teoria, formulas: t.formulas.map(([fx, d]) => [esc(fx), esc(d)]), ejemplo: t.ejemplo, error: t.error,
+      lab: t.lab ? "telecomall/#lab/" + t.lab : null, abrir: "telecomall/#tema/" + t.id, tutor: "#tutor", faseTA: TA_FASES[t.fase - 1]?.nombre });
+  }
+  return out.map((x, i) => ({ ...x, dia: i + 1, color: COLORES[i % COLORES.length] }));
+})();
+let qTemario = "";
+function vTemario() {
+  const box = $("v-temario"); box.innerHTML = "";
+  const hechos = Object.keys(S.dias).length;
+  const grid = h("div");
+  const pintar = () => {
+    grid.innerHTML = "";
+    const q = qTemario.toLowerCase();
+    const vis = FICHAS.filter((x) => (S.origen === "todos" || x.app === S.origen) && (!q || (x.titulo + " " + x.resumen).toLowerCase().includes(q)));
+    if (!vis.length) grid.append(h("p", { cls: "note", text: `No hay temas con «${qTemario}».` }));
+    for (const f of FASES) {
+      const xs = vis.filter((x) => x.fase === f.n); if (!xs.length) continue;
+      grid.append(h("h3", { cls: "fase-tit", text: `Fase ${f.n} · ${f.nombre}` }),
+        h("div", { cls: "tiles" }, xs.map((x) => h("a", { cls: "tile-wrap", href: "#ficha/" + x.key }, [
+          h("div", { cls: "tile" + (S.dias[x.key] ? " visto" : ""), style: `background:${x.color[0]};color:${x.color[1]}` }, [
+            h("span", { cls: "tile-ico", text: x.icono, "aria-hidden": "true" }), h("b", { cls: "tile-t", text: x.titulo }),
+            h("small", { cls: "tile-app", text: x.app }), S.dias[x.key] ? h("span", { cls: "tile-ok", text: "✓", title: "Estudiado" }) : null]),
+          h("span", { cls: "tile-dia", text: "DÍA " + x.dia })]))));
+    }
+  };
+  const buscar = h("input", { type: "search", placeholder: "Buscar un tema: fibra, subredes, 5G, antenas…", "aria-label": "Buscar tema", value: qTemario, oninput: (e) => { qTemario = e.target.value; pintar(); } });
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Temario visual" }), h("p", { cls: "intro", text: `Los ${FICHAS.length} temas de TeleClau y Telecomall como un plan de un tema al día. Toca una tarjeta para abrir su ficha de consulta: lo esencial, las fórmulas, un ejemplo resuelto y el error típico.` })]),
+    h("div", { cls: "panel", style: "display:grid;gap:10px" }, [
+      h("div", { cls: "barrow" }, [h("span", { text: "Días estudiados" }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * hechos) / FICHAS.length}%` })]), h("small", { text: `${hechos}/${FICHAS.length}` })]),
+      buscar,
+      h("div", { cls: "seg", role: "group", "aria-label": "Temario" }, [["todos", "Todos"], ["TeleClau", "TeleClau"], ["Telecomall", "Telecomall"]].map(([v, t]) => h("button", { type: "button", "aria-pressed": String(S.origen === v), text: t, onclick: () => { S.origen = v; save(); vTemario(); } })))]),
+    grid);
+  pintar();
+}
+function vFicha(key) {
+  const box = $("v-ficha"); box.innerHTML = "";
+  const i = FICHAS.findIndex((x) => x.key === key);
+  if (i < 0) { location.hash = "#temario"; return; }
+  const x = FICHAS[i], ant = FICHAS[i - 1], sig = FICHAS[i + 1], f = FASES[x.fase - 1];
+  const nav = h("div", { cls: "row ficha-nav" }, [
+    ant ? h("a", { cls: "btn ghost", href: "#ficha/" + ant.key, text: "← Día " + ant.dia }) : null,
+    h("a", { cls: "btn ghost", href: "#temario", text: "Todas las tarjetas" }),
+    sig ? h("a", { cls: "btn ghost", href: "#ficha/" + sig.key, text: "Día " + sig.dia + " →" }) : null]);
+  box.append(
+    h("div", { cls: "ficha-hero", style: `background:${x.color[0]};color:${x.color[1]}` }, [
+      h("span", { cls: "tile-ico", text: x.icono, "aria-hidden": "true" }),
+      h("div", {}, [h("span", { cls: "label", style: "color:inherit;opacity:.8", text: `Día ${x.dia} · Fase ${f.n} · ${f.nombre} · ${x.app}` }), h("h2", { text: x.titulo }), h("p", { text: x.resumen })])]),
+    h("div", { cls: "panel lesson ficha", style: "display:grid;gap:14px" }, [
+      ...x.teoria.map(([t, html]) => h("section", {}, [h("h3", { text: t }), h("div", { cls: "theory", html: /^\s*</.test(html) ? html : `<p>${html}</p>` })])),
+      x.formulas.length ? h("section", {}, [h("h3", { text: "📐 Fórmulas clave" }), h("div", { cls: "fx-list" }, x.formulas.map(([fx, d]) => h("div", { cls: "fx" }, [h("code", { html: fx }), h("span", { html: d })])))]) : null,
+      x.ejemplo ? h("div", { cls: "callout ejemplo" }, [h("b", { text: "✏️ Ejemplo resuelto" }), h("div", { html: x.ejemplo })]) : null,
+      x.error ? h("div", { cls: "callout trap" }, [h("b", { text: "⚠️ Error típico" }), h("div", { html: x.error })]) : null,
+      h("div", { cls: "row no-print" }, [
+        h("button", { cls: "btn", type: "button", text: S.dias[x.key] ? "✓ Día estudiado" : "Marcar el día como estudiado (+10 XP)", onclick: () => { if (S.dias[x.key]) delete S.dias[x.key]; else { S.dias[x.key] = Date.now(); ganar(10); } save(); vFicha(key); } }),
+        h("a", { cls: "btn ghost", href: x.abrir, text: x.app === "TeleClau" ? "📘 Módulo completo con test" : "📘 Tema completo en Telecomall" }),
+        x.lab ? h("a", { cls: "btn ghost", href: x.lab, text: "🧪 Laboratorio" }) : null,
+        h("a", { cls: "btn ghost", href: x.tutor, text: "💬 Preguntar al tutor" }),
+        h("button", { cls: "btn ghost", type: "button", text: "🖨️ Imprimir o guardar en PDF", onclick: () => print() })])]),
+    nav);
+}
+
 /* ===================== Examen (simulacro) ===================== */
 const N_EXAMEN = 20;
 let EX = null;
@@ -514,7 +588,6 @@ function vTutor() {
   say.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } });
   pintar();
 }
-const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function md(s) {
   let t = esc(s);
   t = t.replace(/```([\s\S]*?)```/g, (_, c) => `<pre>${c.trim()}</pre>`).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|\W)\*([^*\n]+)\*/g, "$1<i>$2</i>");
