@@ -19,7 +19,7 @@ const shuffle = (a, r = Math.random) => { a = a.slice(); for (let i = a.length -
 
 /* ===================== Estado ===================== */
 const KEY = "teleclau:v1";
-const BASE = { xp: 0, racha: 0, ultimoDia: null, mejorRacha: 0, minutos: 0, hechos: {}, quiz: {}, srs: {}, diag: null, labs: [], resueltos: 0, cat: "Todas", dir: "termino", tema: "auto", actividad: {}, tutor: [] };
+const BASE = { xp: 0, racha: 0, ultimoDia: null, mejorRacha: 0, minutos: 0, hechos: {}, quiz: {}, srs: {}, diag: null, labs: [], resueltos: 0, cat: "Todas", dir: "termino", tema: "auto", actividad: {}, tutor: [], examenes: [], modoTutor: "profe" };
 let S = load();
 function load() {
   try { return { ...BASE, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { ...BASE }; }
@@ -67,7 +67,7 @@ function stats() {
 }
 
 /* ===================== Router ===================== */
-const VISTAS = ["inicio", "ruta", "modulo", "diagnostico", "lab", "practica", "tarjetas", "formulas", "tutor", "recursos", "ajustes"];
+const VISTAS = ["inicio", "ruta", "modulo", "diagnostico", "lab", "practica", "examen", "tarjetas", "formulas", "tutor", "recursos", "ajustes"];
 let limpiar = [];
 function ruta() {
   limpiar.forEach((f) => f()); limpiar = [];
@@ -75,7 +75,7 @@ function ruta() {
   const vista = VISTAS.includes(v) ? v : "inicio";
   document.querySelectorAll("section.view").forEach((s) => (s.hidden = s.id !== "v-" + vista));
   document.querySelectorAll("#tabs a").forEach((a) => { const t = a.getAttribute("href").slice(1); t === (vista === "modulo" ? "ruta" : vista) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
-  ({ inicio: vInicio, ruta: vRuta, modulo: () => vModulo(arg), diagnostico: vDiag, lab: () => vLab(arg), practica: vPractica, tarjetas: vTarjetas, formulas: vFormulas, tutor: vTutor, recursos: vRecursos, ajustes: vAjustes })[vista]();
+  ({ inicio: vInicio, ruta: vRuta, modulo: () => vModulo(arg), diagnostico: vDiag, lab: () => vLab(arg), practica: vPractica, examen: vExamen, tarjetas: vTarjetas, formulas: vFormulas, tutor: vTutor, recursos: vRecursos, ajustes: vAjustes })[vista]();
   const act = document.querySelector("#tabs a[aria-current]"); if (act) act.scrollIntoView({ block: "nearest", inline: "center" });
   scrollTo(0, 0);
 }
@@ -113,7 +113,8 @@ function vInicio() {
     prog.append(h("div", { cls: "barrow" }, [h("span", { text: `F${f.n} · ${f.nombre}` }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * k) / ms.length}%` })]), h("small", { text: `${k}/${ms.length}` })]));
   }
   prog.append(actividadSemana());
-  box.append(prog);
+  box.append(prog,
+    h("a", { cls: "panel big", href: "telecomall/" }, [h("span", { cls: "label", text: "Otra versión incluida" }), h("b", { text: "📡 Telecomall" }), h("small", { text: "La app hermana, con su propia ruta de 29 temas, 15 laboratorios y cuestionarios. Tu progreso en cada una se guarda por separado." })]));
 }
 const kpi = (k, v) => h("div", { cls: "kpi" }, [h("span", { cls: "label", text: k }), h("b", { text: String(v) })]);
 const horas = (min) => (min < 60 ? min + " min" : Math.floor(min / 60) + " h " + (min % 60) + " min");
@@ -396,6 +397,67 @@ function vFormulas() {
   pintar();
 }
 
+/* ===================== Examen (simulacro) ===================== */
+const N_EXAMEN = 20;
+let EX = null;
+function nuevoExamen(fase) {
+  const pool = (f) => shuffle(BANCO.filter((q) => modById(q.mod).fase === f));
+  let qs;
+  if (fase) qs = pool(fase).slice(0, N_EXAMEN);
+  else { // reparto equilibrado entre las 6 fases (4,4,3,3,3,3) y por dificultad dentro de cada fase
+    const cupo = FASES.map((f, i) => [f.n, Math.floor(N_EXAMEN / FASES.length) + (i < N_EXAMEN % FASES.length ? 1 : 0)]);
+    qs = cupo.flatMap(([f, n]) => pool(f).sort((a, b) => a.d - b.d).filter((_, i, arr) => arr.length <= n || i % Math.floor(arr.length / n) === 0).slice(0, n));
+  }
+  return { fase: fase || 0, qs: shuffle(qs).map((q) => ({ ...q, ord: shuffle(q.o.map((_, k) => k)) })), i: 0, resp: [], t0: Date.now() };
+}
+function vExamen() {
+  const box = $("v-examen"); box.innerHTML = "";
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Simulacro de examen" }), h("p", { cls: "intro", text: `${N_EXAMEN} preguntas sin ayudas ni correcciones hasta el final, como en un examen real. Al terminar ves tu nota sobre 10, el desglose por fase y las preguntas falladas, que pasan a tu repaso.` })]));
+  if (!EX) {
+    const fase = h("select", { "aria-label": "Fases" }, [h("option", { value: "", text: "Todo el temario (mezcla de las 6 fases)" }), ...FASES.map((f) => h("option", { value: f.n, text: `Solo fase ${f.n} · ${f.nombre}` }))]);
+    box.append(h("div", { cls: "panel", style: "display:grid;gap:12px" }, [h("label", { cls: "ctl" }, [h("span", { cls: "ctl-l", text: "Contenido" }), fase]),
+      h("div", { cls: "row" }, [h("button", { cls: "btn", type: "button", text: "Empezar el simulacro", onclick: () => { EX = nuevoExamen(+fase.value || 0); vExamen(); } })])]));
+    const hist = S.examenes || [];
+    if (hist.length) box.append(h("div", { cls: "panel", style: "display:grid;gap:10px" }, [h("h3", { text: "Historial" }),
+      h("ul", { cls: "res" }, hist.slice().reverse().slice(0, 10).map((x) => h("li", {}, [h("b", { text: `${x.nota.toFixed(1)} / 10` }), h("span", { text: ` — ${x.fase ? "Fase " + x.fase : "Todo el temario"} · ${new Date(x.fecha).toLocaleDateString("es", { day: "numeric", month: "short" })} · ${horas(Math.max(1, Math.round(x.min)))}` })])))]));
+    return;
+  }
+  if (EX.i >= EX.qs.length) return box.append(resultadoExamen());
+  const q = EX.qs[EX.i], m = modById(q.mod);
+  const prog = h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * EX.i) / EX.qs.length}%` })]);
+  const pnl = h("div", { cls: "panel", style: "display:grid;gap:12px" }, [
+    h("span", { cls: "label", text: `Pregunta ${EX.i + 1} de ${EX.qs.length} · Fase ${m.fase}` }), prog,
+    h("h3", { html: q.q }),
+    h("div", { cls: "opts" }, [...q.ord.map((k) => h("button", { cls: "opt-btn", type: "button", html: q.o[k], onclick: () => responder(k) })),
+      h("button", { cls: "opt-btn nose", type: "button", text: "No lo sé", onclick: () => responder(-1) })]),
+    h("div", { cls: "row" }, [h("button", { cls: "btn ghost", type: "button", text: "Abandonar", onclick: () => { EX = null; vExamen(); } })]),
+  ]);
+  function responder(k) { EX.resp[EX.i] = k; EX.i++; vExamen(); }
+  box.append(pnl);
+}
+function resultadoExamen() {
+  const ok = EX.qs.map((q, i) => EX.resp[i] === q.a), n = ok.filter(Boolean).length, nota = (10 * n) / EX.qs.length;
+  if (!EX.guardado) {
+    EX.qs.forEach((q, i) => { if (!ok[i]) S.srs[q.key] = E.repasar(S.srs[q.key], false); });
+    (S.examenes ||= []).push({ fecha: Date.now(), fase: EX.fase, nota, min: (Date.now() - EX.t0) / 60000 });
+    if (S.examenes.length > 50) S.examenes.shift();
+    EX.guardado = true; ganar(n * 4 + (nota >= 8 ? 40 : 0));
+  }
+  const porFase = FASES.map((f) => { const idx = EX.qs.map((q, i) => i).filter((i) => modById(EX.qs[i].mod).fase === f.n); return [f, idx.length, idx.filter((i) => ok[i]).length]; }).filter(([, t]) => t);
+  const veredicto = nota >= 9 ? "Sobresaliente 🏆" : nota >= 7 ? "Notable 🎉" : nota >= 6 ? "Aprobado ✅" : "Aún no: repasa los temas señalados 📚";
+  const pnl = h("div", { cls: "panel", style: "display:grid;gap:12px" }, [
+    h("span", { cls: "label", text: "Resultado" }), h("h3", { text: `${nota.toFixed(1)} / 10 · ${veredicto}` }),
+    h("p", { cls: "note", text: `${n} de ${EX.qs.length} correctas. Las falladas ya están en tu repaso espaciado.` }),
+    ...porFase.map(([f, t, k]) => h("div", { cls: "barrow" }, [h("span", { text: `F${f.n} · ${f.nombre}` }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * k) / t}%` })]), h("small", { text: `${k}/${t}` })])),
+  ]);
+  const fall = EX.qs.map((q, i) => [q, i]).filter(([, i]) => !ok[i]);
+  if (fall.length) pnl.append(h("h3", { text: "Revisa tus errores" }), ...fall.map(([q, i]) => h("div", { cls: "q ko" }, [h("p", { html: `<b>${q.q}</b>` }),
+    h("p", { html: `Tu respuesta: ${EX.resp[i] >= 0 ? q.o[EX.resp[i]] : "<i>No lo sé</i>"}<br>Correcta: <b>${q.o[q.a]}</b>` }), h("p", { cls: "exp", html: q.e }),
+    h("a", { href: "#modulo/" + q.mod, text: "Repasar: " + modById(q.mod).titulo })])));
+  pnl.append(h("div", { cls: "row" }, [h("button", { cls: "btn", type: "button", text: "Otro simulacro", onclick: () => { EX = null; vExamen(); } })]));
+  return pnl;
+}
+
 /* ===================== Tutor (Claude) ===================== */
 const SISTEMA = `Eres un profesor de ingeniería en telecomunicaciones, paciente y claro, que enseña en español a estudiantes universitarios de Latinoamérica (Honduras). 
 - Explica con intuición primero, luego con fórmulas (usa notación de texto legible, p. ej. C = B·log2(1+S/N)) y un ejemplo numérico.
@@ -403,6 +465,13 @@ const SISTEMA = `Eres un profesor de ingeniería en telecomunicaciones, paciente
 - Si pide un ejercicio, plantéalo sin dar la solución hasta que responda.
 - Respuestas breves (máximo ~250 palabras salvo que pida más). Usa listas cuando ayuden.
 - Si no estás seguro de un dato (por ejemplo, una norma local o una cifra reciente), dilo.`;
+const MODOS = [
+  ["profe", "Profesor: explícame un tema", "Explica con analogías cotidianas y un ejemplo numérico, y termina cada respuesta con una pregunta corta para comprobar que el estudiante lo entendió.", ["Explícame la carta de Smith con una analogía", "¿Qué diferencia hay entre baudio y bit/s?", "Resúmeme 5G en 10 líneas"]],
+  ["examen", "Examinador: hazme preguntas", "Actúa como examinador: haz una sola pregunta cada vez (conceptual o con un cálculo sencillo), espera la respuesta, corrígela explicando el porqué con una nota sobre 10 y luego haz la siguiente ajustando la dificultad.", ["Examíname de modulación digital", "Hazme preguntas de subredes", "Pregúntame de todo el temario"]],
+  ["problemas", "Problemas paso a paso", "Guía la resolución de problemas con el método socrático: no des la solución completa de golpe; plantea el primer paso, pide al estudiante que lo calcule, corrige y continúa. Usa unidades y comprueba órdenes de magnitud.", ["Ponme un ejercicio de presupuesto de enlace", "Quiero resolver un problema de Erlang B", "Ayúdame con un balance de potencia de fibra"]],
+  ["entrevista", "Entrevista técnica de trabajo", "Eres un entrevistador técnico de un operador de telecomunicaciones. Haz preguntas de entrevista reales (redes IP, radio, fibra, móviles, averías), una cada vez, y tras cada respuesta da una breve valoración y un consejo para mejorarla.", ["Empecemos la entrevista", "Entrevístame para un puesto de ingeniero de RF", "Entrevístame para un puesto de redes (NOC)"]],
+  ["averias", "Resolver una avería (caso práctico)", "Eres supervisor de un centro de operaciones de red. Plantea casos prácticos de averías (fibra, Wi-Fi, IP, DNS, móvil) y deja que el estudiante diagnostique paso a paso; da los resultados de las pruebas que pida como si fueran reales y al final evalúa su metodología.", ["Un cliente de fibra no tiene Internet y la ONT marca LOS en rojo", "El Wi-Fi de una oficina va lentísimo", "Las páginas no cargan pero el ping a 8.8.8.8 funciona"]],
+];
 let tutorMod = null, tutorCtl = null;
 function vTutor() {
   const box = $("v-tutor"); box.innerHTML = "";
@@ -411,10 +480,13 @@ function vTutor() {
   const chat = h("div", { cls: "chat", "aria-live": "polite" });
   const sel = h("select", { "aria-label": "Tema", onchange: (e) => (tutorMod = e.target.value || null) }, [h("option", { value: "", text: "Tema libre" }), ...MODULOS.map((m) => h("option", { value: m.id, text: `${+m.id.slice(1)}. ${m.titulo}` }))]);
   sel.value = tutorMod || "";
+  const modo = MODOS.find((x) => x[0] === S.modoTutor) || MODOS[0];
+  const selModo = h("select", { "aria-label": "Modo", onchange: (e) => { S.modoTutor = e.target.value; S.tutor = []; save(); vTutor(); } }, MODOS.map(([v, t]) => h("option", { value: v, text: t })));
+  selModo.value = modo[0];
   const say = h("textarea", { rows: 2, placeholder: "Escribe tu duda… (p. ej. ¿por qué FM resiste mejor el ruido que AM?)", "aria-label": "Mensaje" });
   const pintar = () => {
     chat.innerHTML = "";
-    if (!S.tutor.length) chat.append(h("p", { cls: "note", text: "Pregunta lo que quieras del temario. Algunas ideas:" }), h("div", { cls: "row" }, ["Explícame la carta de Smith con una analogía", "Ponme un ejercicio de presupuesto de enlace", "¿Qué diferencia hay entre baudio y bit/s?", "Resúmeme 5G en 10 líneas"].map((t) => h("button", { cls: "chip", type: "button", text: t, onclick: () => { say.value = t; enviar(); } }))));
+    if (!S.tutor.length) chat.append(h("p", { cls: "note", text: `Modo «${modo[1]}». Algunas ideas para empezar:` }), h("div", { cls: "row" }, modo[3].map((t) => h("button", { cls: "chip", type: "button", text: t, onclick: () => { say.value = t; enviar(); } }))));
     for (const m of S.tutor) chat.append(h("div", { cls: "msg " + (m.role === "user" ? "me" : "ai") }, [h("div", { cls: "bubble", html: m.role === "user" ? esc(m.content) : md(m.content) })]));
     chat.scrollTop = chat.scrollHeight;
   };
@@ -426,7 +498,7 @@ function vTutor() {
     const burb = h("div", { cls: "bubble", html: "<span class='typing'>…</span>" }); chat.append(h("div", { cls: "msg ai" }, [burb])); chat.scrollTop = chat.scrollHeight;
     tutorCtl = new AbortController();
     const m = tutorMod && modById(tutorMod);
-    const sys = SISTEMA + (m ? `\n\nEl estudiante está estudiando el módulo «${m.titulo}»: ${m.resumen}` : "") + (S.diag ? `\nSu nivel estimado es ${E.NIVELES[S.diag.nivel - 1].nombre.toLowerCase()}.` : "");
+    const sys = SISTEMA + "\n\nModo de la sesión: " + modo[2] + (m ? `\n\nEl estudiante está estudiando el módulo «${m.titulo}»: ${m.resumen}` : "") + (S.diag ? `\nSu nivel estimado es ${E.NIVELES[S.diag.nivel - 1].nombre.toLowerCase()}.` : "");
     try {
       const resp = await ask({ system: sys, messages: S.tutor.slice(-16).map(({ role, content }) => ({ role, content })), effort: "low", signal: tutorCtl.signal, onText: (t) => { burb.innerHTML = md(t); chat.scrollTop = chat.scrollHeight; } });
       S.tutor.push({ role: "assistant", content: resp }); ganar(5);
@@ -437,7 +509,7 @@ function vTutor() {
   }
   box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Tutor con Claude" }), h("p", { cls: "intro", text: "Un profesor disponible a cualquier hora: explica, pone ejercicios y corrige tu razonamiento." })]),
     !has ? h("p", { cls: "panel tip", html: "Para usar el tutor, añade tu clave de API de Claude en <a href='#ajustes'>Ajustes</a>. El resto de la app funciona sin clave." }) : null,
-    h("div", { cls: "row" }, [h("label", { cls: "ctl", style: "flex:1;min-width:220px" }, [h("span", { cls: "ctl-l", text: "Contexto" }), sel]), h("button", { cls: "btn ghost", type: "button", text: "Nueva conversación", onclick: () => { tutorCtl?.abort(); S.tutor = []; save(); pintar(); } })]),
+    h("div", { cls: "row" }, [h("label", { cls: "ctl", style: "flex:1;min-width:220px" }, [h("span", { cls: "ctl-l", text: "Modo" }), selModo]), h("label", { cls: "ctl", style: "flex:1;min-width:220px" }, [h("span", { cls: "ctl-l", text: "Contexto" }), sel]), h("button", { cls: "btn ghost", type: "button", text: "Nueva conversación", onclick: () => { tutorCtl?.abort(); S.tutor = []; save(); pintar(); } })]),
     h("div", { cls: "panel", style: "display:grid;gap:12px" }, [chat, h("form", { cls: "composer", onsubmit: enviar }, [say, h("button", { cls: "btn", text: "Enviar", disabled: !has })])]));
   say.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } });
   pintar();
@@ -455,6 +527,7 @@ function md(s) {
 function vRecursos() {
   const box = $("v-recursos"); box.innerHTML = "";
   box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Recursos" }), h("p", { cls: "intro", text: "Cursos gratuitos, herramientas para practicar, normas oficiales y los libros de referencia de la carrera." })]));
+  box.append(h("a", { cls: "panel big", href: "telecomall/" }, [h("span", { cls: "label", text: "Incluida en este sitio" }), h("b", { text: "📡 Telecomall, la otra versión" }), h("small", { text: "Temas extra como par trenzado y coaxial, Wi-Fi y Bluetooth, gestión de redes y tendencias, con sus propios laboratorios." })]));
   for (const g of RECURSOS) box.append(h("div", { cls: "panel" }, [h("h3", { text: g.cat }), h("ul", { cls: "res" }, g.items.map(([t, u, d]) => h("li", {}, [u ? h("a", { href: u, target: "_blank", rel: "noopener", text: t }) : h("b", { text: t }), h("span", { text: " — " + d })])))]));
 }
 

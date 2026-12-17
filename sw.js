@@ -1,7 +1,7 @@
 // Service worker de TeleClau: la app abre sin conexión.
 // Código y páginas: primero la red (siempre la última versión); sin conexión, la copia guardada.
 // Iconos y fuentes: primero la copia guardada. No toca la API de Claude ni nada que no sea GET.
-const APP = "tc-app-v1", MEDIA = "tc-media-v1";
+const APP = "tc-app-v2", MEDIA = "tc-media-v1";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {

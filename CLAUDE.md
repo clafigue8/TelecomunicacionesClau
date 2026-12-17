@@ -1,0 +1,28 @@
+# Instrucciones del proyecto (TeleClau + Telecomall)
+
+Este archivo guarda las instrucciones de la dueña del proyecto para que cualquier sesión de Claude las siga. Añade aquí cada instrucción nueva que dé en el chat.
+
+## Encargo original
+
+> «Quiero que me crees un repositorio con temáticas de aprendizaje de telecomunicaciones (todo). La app sea interactiva tipo el proyecto de inglés (la sesión "Método para mejorar inglés a B1/B2").»
+
+- **Temática**: telecomunicaciones completas, de los fundamentos (señales, dB, ruido) a redes, móviles, satélite, seguridad, regulación y tendencias.
+- **Estilo**: como el proyecto de inglés de la dueña (`clafigue8/InglesTest`): sitio estático en HTML + CSS + JavaScript sin compilar, todo en español, estética pastel, tema claro y oscuro, progreso en `localStorage`, XP y racha, test inicial, ruta por fases, repaso espaciado, tarjetas Leitner, tutor de Claude opcional con clave de API, recursos y PWA sin conexión.
+
+## Estructura
+
+- La app principal es **TeleClau** (raíz del repositorio).
+- **Telecomall**, creada en paralelo por otra sesión, vive completa en `telecomall/` y se enlaza desde Inicio y Recursos. Cada una guarda su progreso por separado.
+
+## Reglas de trabajo
+
+- Idioma de la interfaz, del contenido y de los mensajes de commit: **español**.
+- Sin dependencias ni compilación: basta un servidor estático (`python3 -m http.server`). Node solo para `npm test`.
+- Fórmulas y datos técnicos correctos y verificables; cada cálculo nuevo lleva su prueba en `tests/`.
+- Antes de subir cambios: `npm test` y revisar la página en el navegador (escritorio y móvil, claro y oscuro).
+- La clave de API de Claude nunca se sube al repositorio: solo se guarda en el navegador.
+
+## Historial de instrucciones
+
+1. 2026-12-17 — Crear el repositorio con todas las temáticas de telecomunicaciones y una app interactiva al estilo del proyecto de inglés.
+2. 2026-12-17 — «Ambas»: conservar las dos versiones (TeleClau y Telecomall) en un solo sitio, combinando lo mejor de cada una. Se añadieron a TeleClau el simulacro de examen, los 5 modos del tutor y los recursos de Telecomall, y Telecomall completa en `telecomall/`.

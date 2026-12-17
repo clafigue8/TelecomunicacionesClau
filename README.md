@@ -11,11 +11,14 @@ Aplicación web interactiva para aprender **telecomunicaciones de principio a fi
 | **Diagnóstico** | Test adaptativo de 10 a 18 preguntas (modelo de respuesta al ítem de 3 parámetros) que estima tu nivel: básico, intermedio, avanzado o experto, y te dice qué módulos repasar. |
 | **Laboratorio** | 24 simuladores: síntesis de Fourier, decibelios, ruido en cascada (Friis), AM, FM con Bessel, superheterodino, muestreo y aliasing, codificación de línea y diagrama de ojo, constelaciones con ruido, Shannon y BER, Hamming y CRC, OFDM, carta de Smith, arreglos de antenas, presupuesto de radioenlace con Fresnel, presupuesto óptico/GPON, encapsulado, subredes y VLSM, Dijkstra paso a paso, congestión TCP, Erlang B, reuso celular, órbitas satelitales y Diffie-Hellman con SHA-256. |
 | **Práctica** | 54 generadores de problemas numéricos con datos nuevos cada vez y solución paso a paso. Repaso espaciado: lo que fallas vuelve a los 1, 2, 4, 8, 16 y 35 días. |
+| **Examen** | Simulacro de 20 preguntas sin ayudas, de todo el temario (repartidas entre las 6 fases) o de una sola fase. Nota sobre 10, desglose por fase, revisión de errores e historial. Lo fallado pasa al repaso. |
 | **Tarjetas** | 166 términos del glosario con sistema Leitner, en los dos sentidos (término → definición y al revés), filtrables por categoría. |
 | **Fórmulas** | Todas las fórmulas del temario con buscador. |
-| **Tutor** (opcional) | Profesor con Claude que explica, pone ejercicios y corrige, con el contexto del módulo que estudias. |
-| **Recursos** | Cursos gratuitos, herramientas (Wireshark, GNU Radio, Packet Tracer…), normas (UIT, 3GPP, IETF, CONATEL) y libros clásicos. |
+| **Tutor** (opcional) | Claude en 5 modos: profesor, examinador, problemas paso a paso, entrevista técnica de trabajo y resolución de averías, con el contexto del módulo que estudias. |
+| **Recursos** | Cursos gratuitos, herramientas (Wireshark, GNU Radio, Packet Tracer, GNS3…), normas (UIT, 3GPP, IETF, CONATEL), certificaciones (CCNA, Network+, CWNA) y libros clásicos. |
 | **Ajustes** | Tema claro/oscuro, clave de API, exportar e importar el progreso. |
+
+**Telecomall incluida.** En `telecomall/` está completa la otra versión de la app, creada en paralelo: 29 temas, 15 laboratorios, 150 preguntas y 47 generadores de problemas, con temas propios como par trenzado y coaxial, Wi-Fi y Bluetooth, gestión de redes y tendencias. Se abre desde Inicio o Recursos y guarda su progreso por separado.
 
 XP, racha, módulos completados, repasos y tiempo de estudio se guardan en el `localStorage` del navegador.
 
@@ -67,7 +70,8 @@ js/labkit.js             controles y gráficos en canvas para los laboratorios
 js/labs-a.js, labs-b.js  los 24 laboratorios
 js/claude.js             conexión con la API de Claude
 js/content/              temario (módulos, preguntas avanzadas), problemas, glosario, datos y recursos
-tests/                   pruebas automáticas
+tests/                   pruebas automáticas (tests/telecomall/ prueba la versión incluida)
+telecomall/              la app Telecomall completa, independiente
 sw.js, manifest.webmanifest   app instalable y sin conexión
 ```
 
@@ -83,6 +87,6 @@ Para añadir contenido no hace falta compilar nada:
 npm test
 ```
 
-Comprueban la integridad del temario (respuestas válidas, laboratorios existentes, HTML equilibrado), que cada generador de problemas acepte su propia respuesta en 60 variantes, los cálculos numéricos (Erlang B, Friis, Bessel, Hamming, CRC, subredes, FFT…) y el diagnóstico con estudiantes simulados (acierta el nivel exacto en ~86 % de los casos y nunca se desvía más de uno).
+Comprueban la integridad del temario (respuestas válidas, laboratorios existentes, HTML equilibrado), que cada generador de problemas acepte su propia respuesta en 60 variantes, los cálculos numéricos (Erlang B, Friis, Bessel, Hamming, CRC, subredes, FFT…) el diagnóstico con estudiantes simulados (acierta el nivel exacto en ~86 % de los casos y nunca se desvía más de uno), y además las pruebas propias de Telecomall.
 
 Las dificultades del diagnóstico están asignadas por criterio docente, no calibradas con datos reales: el resultado orienta, no certifica.

@@ -40,6 +40,14 @@ export const RECURSOS = [
     ["Packet Tracer", "https://www.netacad.com/cisco-packet-tracer", "Simulador de redes Cisco (gratuito con cuenta de NetAcad)."],
     ["ns-3", "https://www.nsnam.org/", "Simulador de redes de investigación (Wi-Fi, LTE, TCP)."],
     ["Octave", "https://octave.org/", "Alternativa libre a MATLAB para señales y comunicaciones."],
+    ["GNS3", "https://www.gns3.com/", "Emulador de redes con imágenes reales de routers y switches."],
+    ["CellMapper", "https://www.cellmapper.net/", "Mapa colaborativo de antenas y celdas móviles."],
+    ["Satellite Map", "https://satellitemap.space/", "Constelaciones LEO como Starlink en tiempo real."],
+  ] },
+  { cat: "Certificaciones", items: [
+    ["Cisco CCNA", "https://www.cisco.com/site/us/en/learn/training-certifications/certifications/enterprise/ccna/index.html", "La certificación de redes más conocida."],
+    ["CompTIA Network+", "https://www.comptia.org/certifications/network", "Certificación neutral de fundamentos de redes."],
+    ["CWNP (CWNA)", "https://www.cwnp.com/", "Especialización en redes Wi-Fi."],
   ] },
   { cat: "Normas y organismos", items: [
     ["UIT (ITU)", "https://www.itu.int/", "Recomendaciones UIT-T y UIT-R gratuitas, Reglamento de Radiocomunicaciones."],
