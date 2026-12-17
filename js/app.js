@@ -1,725 +1,563 @@
-// Telecomall · interfaz. Enrutado por hash, vistas renderizadas en <main>.
-import { FASES, TEMAS, TEMA, tareasDe, GLOSARIO, RECURSOS, SITUACIONES, INDICE_TEXTO } from "./data/index.js";
-import { LABS, LAB } from "./labs.js";
-import { GEN, check } from "./problems.js";
-import * as S from "./store.js";
-import * as D from "./diag.js";
-import { ask, getKey, setKey, errorText } from "./claude.js";
+// TeleClau · lógica de la interfaz. Sitio estático: todo el progreso vive en localStorage.
+import { MODULOS } from "./content/temario.js";
+import { GLOSARIO, CATEGORIAS } from "./content/glosario.js";
+import { PROBLEMAS, comprobar } from "./content/problemas.js";
+import { FASES, DATOS, RECURSOS } from "./content/extras.js";
+import { LABS_A } from "./labs-a.js";
+import { LABS_B } from "./labs-b.js";
+import { h, alRedimensionar } from "./labkit.js";
+import * as E from "./engine.js";
+import { rng } from "./dsp.js";
+import { ask, getKey, setKey, errorText, MODEL } from "./claude.js";
 
-const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-const main = $("#main");
-const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
-const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const st = S.load();
-const commit = () => { S.save(); header(); };
+const LABS = [...LABS_A, ...LABS_B];
+const $ = (id) => document.getElementById(id);
+const modById = (id) => MODULOS.find((m) => m.id === id);
+const labById = (id) => LABS.find((l) => l.id === id);
+const BANCO = MODULOS.flatMap((m) => m.quiz.map((q, i) => ({ ...q, mod: m.id, key: `q:${m.id}:${i}` })));
+const shuffle = (a, r = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-// ---------- Tema visual ----------
-function applyTheme() {
-  const t = localStorage.getItem("telecomall:theme") || "auto";
-  if (t === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", t);
+/* ===================== Estado ===================== */
+const KEY = "teleclau:v1";
+const BASE = { xp: 0, racha: 0, ultimoDia: null, mejorRacha: 0, minutos: 0, hechos: {}, quiz: {}, srs: {}, diag: null, labs: [], resueltos: 0, cat: "Todas", dir: "termino", tema: "auto", actividad: {}, tutor: [], examenes: [], modoTutor: "profe" };
+let S = load();
+function load() {
+  try { return { ...BASE, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { ...BASE }; }
 }
-applyTheme();
-
-// ---------- Avisos ----------
-let toastT = 0;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* almacenamiento lleno o bloqueado */ } }
+function ganar(xp) {
+  S.xp += xp;
+  Object.assign(S, E.actualizarRacha(S));
+  const d = E.hoy(); S.actividad[d] = (S.actividad[d] || 0) + xp;
+  save(); stats();
+  if (xp > 0) toast(`+${xp} XP`);
+}
+let toastT;
 function toast(msg) {
-  const t = $("#toast");
-  t.textContent = msg; t.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2600);
-}
-function xp(n, msg) {
-  S.addXp(st, n); commit();
-  if (msg) toast(`+${n} XP · ${msg}`);
+  const t = $("toast"); t.textContent = msg; t.hidden = false; t.classList.add("on");
+  clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove("on"); t.hidden = true; }, 1600);
 }
 
-// ---------- Progreso ----------
-function temaPct(t) {
-  const tasks = tareasDe(t);
-  return tasks.filter(([k]) => S.taskDone(st, t.id, k)).length / tasks.length;
-}
-const fasePct = (F) => F.temas.reduce((a, t) => a + temaPct(t), 0) / F.temas.length;
-const planPct = () => TEMAS.reduce((a, t) => a + temaPct(t), 0) / TEMAS.length;
-function nextTema() {
-  const from = st.diag ? st.diag.empezar : 1;
-  return TEMAS.find((t) => t.fase >= from && temaPct(t) < 1) || TEMAS.find((t) => temaPct(t) < 1) || null;
-}
+// Minutos de estudio: cuenta mientras la pestaña está visible y hubo actividad reciente.
+let ultimaAct = Date.now();
+["pointerdown", "keydown", "scroll"].forEach((e) => addEventListener(e, () => (ultimaAct = Date.now()), { passive: true }));
+setInterval(() => { if (document.visibilityState === "visible" && Date.now() - ultimaAct < 120000) { S.minutos++; save(); stats(); } }, 60000);
 
-function header() {
-  $("#xp").textContent = st.xp;
-  $("#streak").textContent = S.liveStreak(st);
-  $("#planpct").textContent = Math.round(planPct() * 100) + "%";
-  const h = S.totalMinutes(st) / 60;
-  $("#hours").textContent = (h < 10 ? Math.round(h * 10) / 10 : Math.round(h)) + "h";
-  const cur = (nextTema() || TEMAS[TEMAS.length - 1]).fase;
-  $("#ruler").innerHTML = FASES.map((F) => `<a href="#ruta" class="${F.n === cur ? "now" : ""}" title="Fase ${F.n}: ${F.nombre}">F${F.n}<span>${F.nombre}</span><i><b style="width:${Math.round(fasePct(F) * 100)}%"></b></i></a>`).join("");
-  $("#nowtxt").textContent = st.diag
-    ? `Nivel estimado: ${st.diag.nombre} · estás en la fase ${cur} (${FASES[cur - 1].nombre})`
-    : "Haz el diagnóstico para saber por dónde empezar";
+/* ===================== Tema ===================== */
+function aplicarTema() {
+  if (S.tema === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", S.tema);
 }
 
-// ---------- Tiempo de estudio ----------
-let lastAct = Date.now();
-["pointerdown", "keydown", "scroll", "input"].forEach((ev) => addEventListener(ev, () => (lastAct = Date.now()), { passive: true }));
-setInterval(() => {
-  if (document.visibilityState === "visible" && Date.now() - lastAct < 120000) { S.addMinutes(st, 1); S.touch(st); commit(); }
-}, 60000);
-
-// ---------- Enrutado ----------
-const ROUTES = { inicio, bienvenida, diagnostico, ruta, temas, tema, lab, practica, tarjetas, tutor, recursos, ajustes };
-function route() {
-  let [name, arg] = location.hash.slice(1).split("/");
-  if (!name) name = st.onboarded ? "inicio" : "bienvenida";
-  if (!ROUTES[name]) name = "inicio";
-  const tabName = name === "tema" ? "temas" : name === "diagnostico" || name === "bienvenida" ? "" : name;
-  $$("#tabs a").forEach((a) => (a.getAttribute("href") === "#" + tabName ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-  main.innerHTML = "";
-  const view = document.createElement("section");
-  view.className = "view";
-  main.append(view);
-  ROUTES[name](view, arg ? decodeURIComponent(arg) : undefined);
-  header();
-  if (!location.hash.includes("/") || name !== "tema") window.scrollTo({ top: 0 });
-}
-addEventListener("hashchange", route);
-
-// ---------- Inicio ----------
-const SALUDOS = ["Hola", "¡Bienvenida de nuevo!", "¡A por ello!", "Hoy toca aprender algo nuevo"];
-function inicio(v) {
-  if (!st.onboarded) { location.hash = "#bienvenida"; return; }
-  const nt = nextTema(), due = S.dueReviews(st).length;
-  const cardsDue = GLOSARIO.filter(([t]) => st.cards[t] && S.cardDue(st, t)).length;
-  const todayMin = st.minutes[S.today()] || 0;
-  const tf = pick(TEMAS.filter((t) => t.formulas && t.formulas.length));
-  const fm = pick(tf.formulas);
-  const fecha = new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
-  v.innerHTML = `
-    <div class="panel iri" style="display:grid;gap:10px">
-      <span class="label">${esc(fecha)}</span>
-      <h2>${st.name ? `Hola, ${esc(st.name)}` : pick(SALUDOS)} 👋</h2>
-      ${nt ? `<p>Tu siguiente paso: <b>${nt.icono} ${esc(nt.titulo)}</b> <span class="chip">Fase ${nt.fase}</span></p>` : `<p>🎉 ¡Has completado toda la ruta! Sigue practicando con problemas y simulacros.</p>`}
-      <div class="row">
-        ${nt ? `<a class="btn" href="#tema/${nt.id}">Continuar</a>` : ""}
-        <a class="btn ghost" href="#practica">Practicar${due ? ` · ${due} repasos` : ""}</a>
-        <a class="btn ghost" href="#lab">Laboratorio</a>
-      </div>
-    </div>
-    <div class="panel" style="display:grid;gap:14px">
-      <h3>Tu progreso</h3>
-      <div class="scores">
-        <div><span>Hoy</span><b>${todayMin} min</b><span>meta: 20 min</span></div>
-        <div><span>Temas completos</span><b>${TEMAS.filter((t) => temaPct(t) === 1).length}/${TEMAS.length}</b></div>
-        <div><span>Repasos pendientes</span><b>${due}</b></div>
-        <div><span>Tarjetas para hoy</span><b>${cardsDue}</b></div>
-        <div><span>Laboratorios usados</span><b>${Object.keys(st.labs).length}/${LABS.length}</b></div>
-        <div><span>Mejor simulacro</span><b>${st.exams.length ? Math.max(...st.exams.map((e) => e.score)) + "%" : "—"}</b></div>
-      </div>
-      <div class="progress" title="Meta diaria"><i style="width:${Math.min(100, (todayMin / 20) * 100)}%"></i></div>
-    </div>
-    <div class="grid2">
-      <div class="panel" style="display:grid;gap:8px">
-        <span class="label">Fórmula del día · ${esc(tf.titulo)}</span>
-        <div class="formula"><code>${esc(fm[0])}</code><span>${esc(fm[1])}</span></div>
-        <a href="#tema/${tf.id}" class="note">Ver el tema →</a>
-      </div>
-      <div class="panel" style="display:grid;gap:8px">
-        <span class="label">Reto rápido</span>
-        <div id="quick"></div>
-      </div>
-    </div>`;
-  const keys = Object.keys(GEN);
-  problemBox($("#quick", v), pick(keys), null);
+/* ===================== Cabecera ===================== */
+const pctRuta = () => Math.round((100 * Object.keys(S.hechos).length) / MODULOS.length);
+function stats() {
+  $("xp").textContent = S.xp.toLocaleString("es");
+  $("streak").textContent = S.racha && S.ultimoDia >= E.hoy() - 1 ? S.racha : 0;
+  $("planpct").textContent = pctRuta() + "%";
+  $("lvl").textContent = S.diag ? E.NIVELES[S.diag.nivel - 1].nombre : "—";
+  const r = $("ruler"); r.innerHTML = "";
+  for (const f of FASES) {
+    const ms = MODULOS.filter((m) => m.fase === f.n), hechos = ms.filter((m) => S.hechos[m.id]).length;
+    r.append(h("a", { href: "#ruta", cls: "fase-chip" + (hechos === ms.length ? " done" : hechos ? " now" : ""), title: `${f.nombre}: ${hechos}/${ms.length}` }, [h("span", { text: "F" + f.n }), h("i", { style: `width:${(100 * hechos) / ms.length}%` })]));
+  }
+  const due = pendientes().length;
+  const a = document.querySelector('#tabs a[href="#practica"]');
+  if (a) a.textContent = due ? `Práctica (${due})` : "Práctica";
 }
 
-// ---------- Bienvenida y diagnóstico ----------
-function bienvenida(v) {
-  v.innerHTML = `
-    <div class="panel iri" style="display:grid;gap:16px">
-      <span class="label">Bienvenida</span>
-      <h2>Aprende telecomunicaciones de verdad, practicando 📡</h2>
-      <p class="intro" style="color:var(--ink)">${TEMAS.length} temas en 6 fases, desde las señales y los decibelios hasta el 5G, la fibra, los satélites y la seguridad. Con laboratorios interactivos, problemas con valores siempre nuevos, repaso espaciado de tus errores y un tutor de IA opcional.</p>
-      <ul class="facts">
-        <li><b>Diagnóstico adaptativo</b><span>De 10 a 14 preguntas que se ajustan a tus respuestas para decirte por qué fase empezar.</span></li>
-        <li><b>Aprender haciendo</b><span>${LABS.length} laboratorios: modulaciones, constelaciones, fibra, antenas, subredes, órbitas…</span></li>
-        <li><b>No olvidar</b><span>Los fallos vuelven a los 1, 3, 7, 16 y 35 días, y el glosario usa tarjetas Leitner.</span></li>
-      </ul>
-      <label class="ctl" style="max-width:320px"><span>¿Cómo te llamas? (opcional)</span><input type="text" id="nm" value="${esc(st.name)}" autocomplete="given-name"></label>
-      <div class="row">
-        <button class="btn" id="go">Hacer el diagnóstico</button>
-        <button class="btn ghost" id="skip">Empezar desde la fase 1</button>
-      </div>
-    </div>`;
-  const saveName = () => { st.name = $("#nm", v).value.trim().slice(0, 40); };
-  $("#go", v).onclick = () => { saveName(); commit(); location.hash = "#diagnostico"; };
-  $("#skip", v).onclick = () => { saveName(); st.onboarded = true; commit(); location.hash = "#ruta"; };
+/* ===================== Router ===================== */
+const VISTAS = ["inicio", "ruta", "modulo", "diagnostico", "lab", "practica", "examen", "tarjetas", "formulas", "tutor", "recursos", "ajustes"];
+let limpiar = [];
+function ruta() {
+  limpiar.forEach((f) => f()); limpiar = [];
+  const [v, arg] = (location.hash.slice(1) || "inicio").split("/");
+  const vista = VISTAS.includes(v) ? v : "inicio";
+  document.querySelectorAll("section.view").forEach((s) => (s.hidden = s.id !== "v-" + vista));
+  document.querySelectorAll("#tabs a").forEach((a) => { const t = a.getAttribute("href").slice(1); t === (vista === "modulo" ? "ruta" : vista) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
+  ({ inicio: vInicio, ruta: vRuta, modulo: () => vModulo(arg), diagnostico: vDiag, lab: () => vLab(arg), practica: vPractica, examen: vExamen, tarjetas: vTarjetas, formulas: vFormulas, tutor: vTutor, recursos: vRecursos, ajustes: vAjustes })[vista]();
+  const act = document.querySelector("#tabs a[aria-current]"); if (act) act.scrollIntoView({ block: "nearest", inline: "center" });
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", ruta);
+
+/* ===================== Inicio ===================== */
+function siguienteModulo() { return MODULOS.find((m) => !S.hechos[m.id]) || null; }
+function vInicio() {
+  const box = $("v-inicio"); box.innerHTML = "";
+  const hora = new Date().getHours(), saludo = hora < 12 ? "Buenos días" : hora < 19 ? "Buenas tardes" : "Buenas noches";
+  const dato = DATOS[E.hoy() % DATOS.length], sig = siguienteModulo(), due = pendientes().length;
+  box.append(
+    h("div", { cls: "panel hello" }, [
+      h("span", { cls: "label", text: new Date().toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }) }),
+      h("h2", { text: saludo + " 👋" }),
+      h("p", { cls: "quote", html: "<b>¿Sabías que…?</b> " + dato }),
+    ]),
+    !S.diag ? h("div", { cls: "panel cta" }, [h("h3", { text: "Empieza por el diagnóstico" }), h("p", { cls: "intro", text: "Un test adaptativo de 10 a 18 preguntas que estima tu nivel en telecomunicaciones y te dice por qué módulos empezar." }), h("div", { cls: "row" }, [h("a", { cls: "btn", href: "#diagnostico", text: "Hacer el diagnóstico" }), h("a", { cls: "btn ghost", href: "#modulo/m01", text: "Saltar y empezar por el módulo 1" })])]) : null,
+    h("div", { cls: "cards3" }, [
+      h("a", { cls: "panel big", href: sig ? "#modulo/" + sig.id : "#ruta" }, [h("span", { cls: "label", text: "Sigue la ruta" }), h("b", { text: sig ? `${sig.icono} ${sig.titulo}` : "¡Ruta completada! 🎓" }), h("small", { text: sig ? `Fase ${sig.fase} · módulo ${+sig.id.slice(1)} de ${MODULOS.length}` : "Repasa o explora los laboratorios" })]),
+      h("a", { cls: "panel big", href: "#practica" }, [h("span", { cls: "label", text: "Repaso espaciado" }), h("b", { text: due ? `${due} pendiente${due > 1 ? "s" : ""} hoy` : "Al día ✨" }), h("small", { text: "Preguntas y problemas que fallaste vuelven justo antes de olvidarlos." })]),
+      h("a", { cls: "panel big", href: "#lab" }, [h("span", { cls: "label", text: "Laboratorio" }), h("b", { text: `${LABS.length} simuladores` }), h("small", { text: "Modulación, antenas, fibra, subredes, Dijkstra, TCP…" })]),
+    ]),
+  );
+  // Problema del día
+  const gens = PROBLEMAS, d = E.hoy(), pg = gens[d % gens.length], prob = pg.gen(rng(d));
+  const pd = h("div", { cls: "panel" }, [h("span", { cls: "label", text: "Problema del día · " + modById(pg.mod).titulo }), h("h3", { text: pg.titulo })]);
+  pd.append(problemaUI(pg, prob, () => {}, { clave: "dia:" + d }));
+  box.append(pd);
+  // Progreso por fase
+  const prog = h("div", { cls: "panel", style: "display:grid;gap:12px" }, [h("h3", { text: "Tu progreso" }),
+    h("div", { cls: "scores" }, [kpi("Módulos", `${Object.keys(S.hechos).length}/${MODULOS.length}`), kpi("Problemas resueltos", S.resueltos), kpi("Tiempo de estudio", horas(S.minutos)), kpi("Mejor racha", (S.mejorRacha || 0) + " días")])]);
+  for (const f of FASES) {
+    const ms = MODULOS.filter((m) => m.fase === f.n), k = ms.filter((m) => S.hechos[m.id]).length;
+    prog.append(h("div", { cls: "barrow" }, [h("span", { text: `F${f.n} · ${f.nombre}` }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * k) / ms.length}%` })]), h("small", { text: `${k}/${ms.length}` })]));
+  }
+  prog.append(actividadSemana());
+  box.append(prog,
+    h("a", { cls: "panel big", href: "telecomall/" }, [h("span", { cls: "label", text: "Otra versión incluida" }), h("b", { text: "📡 Telecomall" }), h("small", { text: "La app hermana, con su propia ruta de 29 temas, 15 laboratorios y cuestionarios. Tu progreso en cada una se guarda por separado." })]));
+}
+const kpi = (k, v) => h("div", { cls: "kpi" }, [h("span", { cls: "label", text: k }), h("b", { text: String(v) })]);
+const horas = (min) => (min < 60 ? min + " min" : Math.floor(min / 60) + " h " + (min % 60) + " min");
+function actividadSemana() {
+  const d = E.hoy(), dias = Array.from({ length: 14 }, (_, i) => d - 13 + i), max = Math.max(20, ...dias.map((x) => S.actividad[x] || 0));
+  return h("div", {}, [h("span", { cls: "label", text: "XP de los últimos 14 días" }), h("div", { cls: "spark" }, dias.map((x) => h("i", { title: `${S.actividad[x] || 0} XP`, style: `height:${Math.max(4, (100 * (S.actividad[x] || 0)) / max)}%`, cls: x === d ? "today" : "" })))]);
 }
 
-function diagnostico(v) {
-  let ds = null;
-  const used = new Set();
-  const intro = () => {
-    v.innerHTML = `
-      <div class="panel" style="display:grid;gap:14px">
-        <span class="label">Diagnóstico</span>
-        <h2>¿Cuánto sabes ya?</h2>
-        <p class="intro">Elige lo que mejor te describe. Solo sirve para elegir la primera pregunta; luego el test se adapta a tus respuestas. Si no sabes una respuesta, pulsa «No lo sé»: es mejor que adivinar.</p>
-        <div class="opts" id="self">
-          <button class="opt" data-t="1">Nunca he estudiado telecomunicaciones</button>
-          <button class="opt" data-t="2">Conozco lo básico (señales, dB)</button>
-          <button class="opt" data-t="3">He estudiado transmisión y medios</button>
-          <button class="opt" data-t="4">Trabajo o estudio redes</button>
-          <button class="opt" data-t="5">Soy ingeniera/o de telecomunicaciones</button>
-        </div>
-      </div>`;
-    $$("#self button", v).forEach((b) => (b.onclick = () => { ds = D.start(Number(b.dataset.t)); ask1(); }));
-  };
-  const ask1 = () => {
-    const fase = D.faseFor(ds.theta);
-    const pool = TEMAS.filter((t) => t.fase === fase).flatMap((t) => t.quiz.map((q, i) => ({ t, q, k: `${t.id}#${i}` }))).filter((x) => !used.has(x.k));
-    const item = pick(pool);
-    used.add(item.k);
-    const order = shuffle(item.q.o.map((o, i) => [o, i]));
-    v.innerHTML = `
-      <div class="panel" style="display:grid;gap:14px">
-        <div class="row" style="justify-content:space-between"><span class="label">Pregunta ${ds.n + 1} · ${esc(item.t.titulo)}</span><span class="chip">Fase ${fase}</span></div>
-        <div class="progress"><i style="width:${(ds.n / D.MAX_Q) * 100}%"></i></div>
-        <p class="qtext" style="font-size:1.1rem">${item.q.q}</p>
-        <div class="opts" style="flex-direction:column;align-items:stretch">${order.map(([o, i]) => `<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>
-        <div class="row"><button class="btn ghost small" id="idk">No lo sé</button></div>
-      </div>`;
-    const done = (ok) => {
-      ds = D.answer(ds, fase, ok);
-      if (D.finished(ds)) finish(); else ask1();
-    };
-    $$(".opt", v).forEach((b) => (b.onclick = () => done(Number(b.dataset.i) === item.q.a)));
-    $("#idk", v).onclick = () => done(false);
-  };
-  const finish = () => {
-    const r = D.result(ds);
-    st.diag = { ...r, date: S.today() };
-    st.onboarded = true;
-    S.addXp(st, 30); commit();
-    v.innerHTML = `
-      <div class="panel iri" style="display:grid;gap:14px">
-        <span class="label">Resultado del diagnóstico</span>
-        <div class="result"><span class="note">Tu nivel</span><b class="big">${r.nombre}</b><span>${r.consejo}</span></div>
-        <div class="scores">${FASES.map((F) => { const p = r.porFase[F.n]; return `<div><span>F${F.n} · ${F.nombre}</span><b>${p ? `${p[0]}/${p[1]}` : "—"}</b></div>`; }).join("")}</div>
-        <p>Te recomendamos empezar por la <b>fase ${r.empezar}: ${FASES[r.empezar - 1].nombre}</b>. Las fases anteriores quedan disponibles para repasar cuando quieras.</p>
-        <div class="row"><a class="btn" href="#ruta">Ver mi ruta</a><a class="btn ghost" href="#tema/${FASES[r.empezar - 1].temas[0].id}">Empezar el primer tema</a><button class="btn ghost" id="again">Repetir el test</button></div>
-        <p class="note">${r.aciertos} aciertos de ${r.n} preguntas. +30 XP.</p>
-      </div>`;
-    $("#again", v).onclick = () => { used.clear(); intro(); };
-  };
-  intro();
-}
-
-// ---------- Ruta ----------
-function ruta(v) {
-  const from = st.diag ? st.diag.empezar : 1;
-  v.innerHTML = `
-    <div style="display:grid;gap:8px"><h2>Tu ruta de aprendizaje</h2>
-    <p class="intro">6 fases y ${TEMAS.length} temas. En cada tema: lee la teoría, aprueba el cuestionario, resuelve problemas y experimenta en el laboratorio. Las tareas se marcan solas al hacerlas, y también puedes marcarlas a mano.</p></div>
-    <div class="panel" style="display:grid;gap:10px">
-      <h3>Rutina recomendada (20–30 min al día)</h3>
-      <ul class="facts">
-        <li><b>5 min · Repaso</b><span>Primero los repasos pendientes y las tarjetas del día.</span></li>
-        <li><b>15 min · Tema nuevo</b><span>Teoría, fórmulas y cuestionario.</span></li>
-        <li><b>10 min · Práctica</b><span>Problemas numéricos o un laboratorio.</span></li>
-      </ul>
-      ${st.diag ? `<p class="note">Según tu diagnóstico (${esc(st.diag.nombre)}), empiezas en la fase ${from}. <a href="#diagnostico">Repetir el diagnóstico</a></p>` : `<p class="note"><a href="#diagnostico">Haz el diagnóstico</a> para saber por qué fase empezar.</p>`}
-    </div>
-    ${FASES.map((F) => `
-      <div class="phase">
-        <div class="phase-head"><h3>Fase ${F.n} · ${F.nombre} ${F.n < from ? `<span class="chip blue">repaso opcional</span>` : ""}</h3><span class="note">${Math.round(fasePct(F) * 100)} % · ${F.desc}</span></div>
-        ${F.temas.map((t) => {
-          const tasks = tareasDe(t);
-          return `<details class="week" ${nextTema() && nextTema().id === t.id ? "open" : ""}>
-            <summary><span class="wk">${t.icono}</span><span class="wtitle">${esc(t.titulo)}</span><span class="meter"><i style="width:${temaPct(t) * 100}%"></i></span></summary>
-            <ul>${tasks.map(([k, txt]) => `<li class="${S.taskDone(st, t.id, k) ? "done" : ""}"><label><input type="checkbox" data-t="${t.id}" data-k="${k}" ${S.taskDone(st, t.id, k) ? "checked" : ""}><span>${txt}</span></label></li>`).join("")}</ul>
-            <div class="row"><a class="btn small" href="#tema/${t.id}">Abrir tema</a>${t.lab ? `<a class="btn ghost small" href="#lab/${t.lab}">Laboratorio</a>` : ""}</div>
-          </details>`;
-        }).join("")}
-      </div>`).join("")}`;
-  $$("input[type=checkbox]", v).forEach((cb) => (cb.onchange = () => {
-    S.markTask(st, cb.dataset.t, cb.dataset.k, cb.checked);
-    cb.closest("li").classList.toggle("done", cb.checked);
-    const t = TEMA[cb.dataset.t];
-    cb.closest("details").querySelector(".meter i").style.width = temaPct(t) * 100 + "%";
-    commit();
-  }));
-}
-
-// ---------- Temas ----------
-function temas(v) {
-  v.innerHTML = `
-    <div style="display:grid;gap:8px"><h2>Todos los temas</h2><p class="intro">Teoría clara, fórmulas, ejemplos resueltos, el error típico de cada tema, cuestionario y problemas.</p></div>
-    <input type="text" id="find" placeholder="Buscar un tema o concepto (p. ej. «QAM», «subred», «Fresnel»)" aria-label="Buscar">
-    <div id="tl" style="display:grid;gap:22px"></div>`;
-  const draw = (qq = "") => {
-    const q = qq.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
-    const norm = (s) => s.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/<[^>]+>/g, "");
-    $("#tl", v).innerHTML = FASES.map((F) => {
-      const ts = F.temas.filter((t) => !q || norm(t.titulo + " " + t.resumen + " " + t.teoria.flat().join(" ")).includes(q));
-      if (!ts.length) return "";
-      return `<div style="display:grid;gap:10px"><h3>Fase ${F.n} · ${F.nombre}</h3><div class="tlist">${ts.map((t) => `
-        <a class="tcard" href="#tema/${t.id}"><span class="ic">${t.icono}</span><b>${esc(t.titulo)}</b><span>${esc(t.resumen)}</span>
-        <span class="row" style="gap:6px">${st.quiz[t.id] !== undefined ? `<span class="chip ${st.quiz[t.id] >= 80 ? "good" : "mark"}">Test ${st.quiz[t.id]} %</span>` : ""}${temaPct(t) === 1 ? `<span class="chip good">Completo</span>` : ""}</span>
-        <div class="meter" style="width:100%"><i style="width:${temaPct(t) * 100}%"></i></div></a>`).join("")}</div></div>`;
-    }).join("") || `<p class="note">No hay temas con «${esc(qq)}». Prueba en el <a href="#tarjetas">glosario</a>.</p>`;
-  };
-  $("#find", v).oninput = (e) => draw(e.target.value.trim());
-  draw();
-}
-
-function tema(v, id) {
-  const t = TEMA[id];
-  if (!t) { location.hash = "#temas"; return; }
-  const i = TEMAS.indexOf(t), prev = TEMAS[i - 1], next = TEMAS[i + 1];
-  v.innerHTML = `
-    <div class="panel lesson">
-      <div class="row" style="justify-content:space-between"><span class="label">Fase ${t.fase} · ${FASES[t.fase - 1].nombre}</span><a href="#temas" class="note">← Todos los temas</a></div>
-      <h2>${t.icono} ${esc(t.titulo)}</h2>
-      <p class="intro">${esc(t.resumen)}</p>
-      <div class="theory">${t.teoria.map(([h, p]) => `<section><h4>${h}</h4><p>${p}</p></section>`).join("")}</div>
-      ${t.formulas.length ? `<div style="display:grid;gap:8px"><h3>📐 Fórmulas clave</h3><div class="formulas">${t.formulas.map(([fx, d]) => `<div class="formula"><code>${esc(fx)}</code><span>${esc(d)}</span></div>`).join("")}</div></div>` : ""}
-      <div class="example"><b>Ejemplo resuelto.</b> ${t.ejemplo}</div>
-      <div class="trap"><b>⚠️ Error típico.</b> ${t.error}</div>
-      <div class="row">
-        <button class="btn ghost" id="read">${S.taskDone(st, t.id, "leer") ? "✔ Leído" : "Marcar como leído (+10 XP)"}</button>
-        ${t.lab ? `<a class="btn ghost" href="#lab/${t.lab}">🧪 Abrir el laboratorio</a>` : ""}
-        <button class="btn ghost" id="askai">💬 Preguntar al tutor</button>
-      </div>
-    </div>
-    <div class="panel" style="display:grid;gap:10px">
-      <div class="row" style="justify-content:space-between"><h3>✅ Cuestionario</h3><span class="note" id="qscore">${st.quiz[t.id] !== undefined ? `Mejor resultado: ${st.quiz[t.id]} %` : "Aprueba con un 80 %"}</span></div>
-      <div id="quiz"></div>
-    </div>
-    ${t.problemas && t.problemas.length ? `<div class="panel" style="display:grid;gap:10px">
-      <div class="row" style="justify-content:space-between"><h3>🔢 Problemas</h3><span class="note" id="pcount">Resueltos: ${st.probs[t.id] || 0}</span></div>
-      <p class="note">Valores nuevos cada vez. Escribe solo el número (acepta coma decimal y sufijos k, M, G).</p>
-      <div id="probs" style="display:grid;gap:14px"></div>
-      <div class="row"><button class="btn ghost small" id="moreprob">Otro problema</button></div>
-    </div>` : ""}
-    <div class="lesson-nav">
-      ${prev ? `<a class="btn ghost" href="#tema/${prev.id}">← ${esc(prev.titulo)}</a>` : "<span></span>"}
-      ${next ? `<a class="btn" href="#tema/${next.id}">${esc(next.titulo)} →</a>` : ""}
-    </div>`;
-  $("#read", v).onclick = () => {
-    if (!S.taskDone(st, t.id, "leer")) { S.markTask(st, t.id, "leer"); xp(10, "tema leído"); }
-    $("#read", v).textContent = "✔ Leído";
-  };
-  $("#askai", v).onclick = () => { sessionStorage.setItem("telecomall:askabout", t.titulo); location.hash = "#tutor"; };
-  quiz($("#quiz", v), t);
-  if (t.problemas && t.problemas.length) {
-    const box = $("#probs", v);
-    const add = () => {
-      const d = document.createElement("div");
-      box.append(d);
-      problemBox(d, pick(t.problemas), t);
-    };
-    add();
-    $("#moreprob", v).onclick = add;
+/* ===================== Ruta ===================== */
+function vRuta() {
+  const box = $("v-ruta"); box.innerHTML = "";
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Ruta de aprendizaje" }), h("p", { cls: "intro", text: `${MODULOS.length} módulos en 6 fases, de los fundamentos a los sistemas reales. Cada módulo tiene teoría, fórmulas, un ejemplo resuelto, el error típico, un laboratorio y un test. Apruébalo con un 80 % para marcarlo como completado.` })]));
+  if (S.diag?.flojos?.length) box.append(h("div", { cls: "panel tip" }, [h("b", { text: "Recomendado según tu diagnóstico: " }), ...S.diag.flojos.slice(0, 6).map((id) => h("a", { cls: "chip", href: "#modulo/" + id, text: modById(id).icono + " " + modById(id).titulo }))]));
+  for (const f of FASES) {
+    const ms = MODULOS.filter((m) => m.fase === f.n);
+    box.append(h("div", { cls: "fase" }, [
+      h("div", { cls: "fase-head" }, [h("span", { cls: "label", text: "Fase " + f.n }), h("h3", { text: f.nombre }), h("p", { cls: "note", text: f.desc })]),
+      h("div", { cls: "mods" }, ms.map((m) => {
+        const q = S.quiz[m.id];
+        return h("a", { cls: "mod" + (S.hechos[m.id] ? " done" : ""), href: "#modulo/" + m.id }, [
+          h("span", { cls: "ico", text: m.icono }),
+          h("div", {}, [h("b", { text: `${+m.id.slice(1)}. ${m.titulo}` }), h("small", { text: m.resumen })]),
+          h("span", { cls: "state", text: S.hechos[m.id] ? "✓" : q ? Math.round(q.best * 100) + "%" : "" }),
+        ]);
+      })),
+    ]));
   }
 }
 
-/** Cuestionario de un tema: todas las preguntas, corrección inmediata. */
-function quiz(root, t) {
-  const qs = shuffle(t.quiz.map((q, i) => ({ ...q, i })));
-  let answered = 0, right = 0;
-  root.innerHTML = qs.map((q, n) => `
-    <div class="q" data-n="${n}">
-      <p class="qtext">${n + 1}. ${q.q}</p>
-      <div class="opts">${shuffle(q.o.map((o, i) => [o, i])).map(([o, i]) => `<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>
-      <p class="why" hidden></p>
-    </div>`).join("") + `<div id="qres"></div>`;
-  $$(".q", root).forEach((el) => {
-    const q = qs[Number(el.dataset.n)];
-    $$(".opt", el).forEach((b) => (b.onclick = () => {
-      const ok = Number(b.dataset.i) === q.a;
-      $$(".opt", el).forEach((x) => { x.disabled = true; if (Number(x.dataset.i) === q.a) x.classList.add("right"); });
-      if (!ok) { b.classList.add("wrong"); S.addMistake(st, t.id, q.i); }
-      else { right++; S.addXp(st, 5); }
-      const why = $(".why", el); why.hidden = false; why.innerHTML = (ok ? "✔ " : "✘ ") + q.why;
-      answered++;
-      if (answered === qs.length) {
-        const pct = Math.round((right / qs.length) * 100);
-        const best = Math.max(st.quiz[t.id] ?? 0, pct);
-        st.quiz[t.id] = best;
-        const passed = pct >= 80;
-        if (passed && !S.taskDone(st, t.id, "quiz")) { S.markTask(st, t.id, "quiz"); S.addXp(st, 20); }
-        commit();
-        $("#qres", root).innerHTML = `<div class="result"><b class="big">${pct} %</b><span>${passed ? "¡Aprobado! 🎉" : "Casi. Las preguntas falladas irán a tu repaso espaciado."}</span>
-          <div class="row"><button class="btn small" id="redo">Repetir</button>${!passed ? `<a class="btn ghost small" href="#practica">Ir al repaso</a>` : ""}</div></div>`;
-        $("#redo", root).onclick = () => quiz(root, t);
-        const sc = document.getElementById("qscore"); if (sc) sc.textContent = `Mejor resultado: ${best} %`;
-      } else commit();
-    }));
+/* ===================== Módulo ===================== */
+function vModulo(id) {
+  const m = modById(id) || MODULOS[0], box = $("v-modulo"), i = MODULOS.indexOf(m);
+  box.innerHTML = "";
+  const lab = labById(m.lab);
+  box.append(
+    h("a", { cls: "back", href: "#ruta", text: "← Ruta" }),
+    h("div", { cls: "mod-head" }, [h("span", { cls: "ico big", text: m.icono }), h("div", {}, [h("span", { cls: "label", text: `Fase ${m.fase} · ${FASES[m.fase - 1].nombre} · Módulo ${i + 1}` }), h("h2", { text: m.titulo }), h("p", { cls: "intro", text: m.resumen })])]),
+    h("div", { cls: "panel lesson", html: m.teoria }),
+    h("div", { cls: "panel" }, [h("h3", { text: "Fórmulas clave" }), h("dl", { cls: "formulas" }, m.formulas.flatMap(([k, f]) => [h("dt", { text: k }), h("dd", { cls: "f", html: f })]))]),
+    h("div", { cls: "panel ejemplo" }, [h("h3", { text: "Ejemplo resuelto" }), h("div", { html: m.ejemplo })]),
+    h("div", { cls: "panel trap" }, [h("h3", { text: "⚠️ Error típico" }), h("p", { text: m.error })]),
+    lab ? h("a", { cls: "panel labcta", href: "#lab/" + lab.id }, [h("span", { cls: "ico", text: lab.icono }), h("div", {}, [h("span", { cls: "label", text: "Laboratorio interactivo" }), h("b", { text: lab.titulo }), h("small", { text: lab.desc })]), h("span", { cls: "go", text: "→" })]) : null,
+  );
+  // Problemas del módulo
+  const gens = PROBLEMAS.filter((p) => p.mod === m.id);
+  if (gens.length) {
+    const pb = h("div", { cls: "panel" }, [h("h3", { text: "Problemas para practicar" }), h("p", { cls: "note", text: "Se generan con datos nuevos cada vez. Usa coma o punto decimal." })]);
+    const cont = h("div"); pb.append(cont);
+    const nuevo = () => { cont.innerHTML = ""; const g = gens[Math.floor(Math.random() * gens.length)]; cont.append(h("b", { text: g.titulo }), problemaUI(g, g.gen(Math.random), nuevo)); };
+    nuevo(); box.append(pb);
+  }
+  box.append(quizUI(m), h("div", { cls: "row navmods" }, [
+    i > 0 ? h("a", { cls: "btn ghost", href: "#modulo/" + MODULOS[i - 1].id, text: "← " + MODULOS[i - 1].titulo }) : h("span"),
+    h("a", { cls: "btn ghost", href: "#tutor/" + m.id, text: "💬 Preguntar al tutor" }),
+    i < MODULOS.length - 1 ? h("a", { cls: "btn", href: "#modulo/" + MODULOS[i + 1].id, text: MODULOS[i + 1].titulo + " →" }) : h("span"),
+  ]));
+}
+
+function quizUI(m) {
+  const box = h("div", { cls: "panel quiz" }, [h("h3", { text: "Test del módulo" }), h("p", { cls: "note", text: "Responde todas y pulsa «Corregir». Con un 80 % o más el módulo queda completado. Las preguntas que falles volverán en tu repaso." })]);
+  const sel = {}, ord = m.quiz.map((q) => shuffle(q.o.map((_, k) => k)));
+  m.quiz.forEach((q, i) => {
+    box.append(h("fieldset", { cls: "q", "data-i": i }, [h("legend", { html: `${i + 1}. ${q.q} <span class="dif d${q.d}" title="Dificultad">${"●".repeat(q.d)}</span>` }),
+      ...ord[i].map((k) => h("label", { cls: "opt" }, [h("input", { type: "radio", name: m.id + "q" + i, value: k, onchange: () => (sel[i] = k) }), h("span", { text: q.o[k] })]))]));
   });
-}
-
-/** Caja de problema numérico. */
-function problemBox(root, genId, t) {
-  const p = GEN[genId]();
-  root.innerHTML = `
-    <div style="display:grid;gap:8px">
-      <p>${p.q}</p>
-      <form class="answer">
-        ${p.prefix ? `<span class="unit">${p.prefix}</span>` : ""}<input type="text" inputmode="${p.text ? "text" : "decimal"}" placeholder="${p.text ? "p. ej. 192.168.1.0" : "Tu respuesta"}" aria-label="Respuesta" autocomplete="off">
-        ${p.unit ? `<span class="unit">${esc(p.unit)}</span>` : ""}
-        <button class="btn small">Comprobar</button>
-        <button type="button" class="btn ghost small" data-sol>Ver solución</button>
-      </form>
-      <div class="fb" aria-live="polite"></div>
-    </div>`;
-  const form = $("form", root), fb = $(".fb", root);
-  let tries = 0, solved = false;
-  const show = (ok) => {
-    fb.innerHTML = `${ok === true ? `<p class="ok">✔ ¡Correcto!</p>` : ok === false ? `<p class="ko">✘ No es correcto.</p>` : ""}<div class="sol">${p.sol}</div>`;
-    $$("input, button", form).forEach((x) => (x.disabled = true));
-  };
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    if (solved) return;
-    const val = $("input", form).value;
-    if (!val.trim()) return;
-    if (check(p, val)) {
-      solved = true; show(true);
-      S.addXp(st, 10);
-      if (t) {
-        st.probs[t.id] = (st.probs[t.id] || 0) + 1;
-        if (st.probs[t.id] >= 3 && !S.taskDone(st, t.id, "problemas")) { S.markTask(st, t.id, "problemas"); S.addXp(st, 15); toast("Tarea de problemas completada"); }
-        const pc = document.getElementById("pcount"); if (pc) pc.textContent = `Resueltos: ${st.probs[t.id]}`;
-      }
-      commit();
-    } else if (++tries < 2) {
-      fb.innerHTML = `<p class="ko">✘ Revisa el cálculo y prueba otra vez (te queda un intento).</p>`;
-    } else { solved = true; show(false); }
-  };
-  $("[data-sol]", form).onclick = () => { solved = true; show(null); };
-}
-
-// ---------- Laboratorio ----------
-function lab(v, id) {
-  if (id && LAB[id]) {
-    const L = LAB[id], t = TEMA[L.tema];
-    v.innerHTML = `
-      <div class="panel lab-body">
-        <div class="row" style="justify-content:space-between"><span class="label">Laboratorio</span><a href="#lab" class="note">← Todos los laboratorios</a></div>
-        <h2>${L.icono} ${esc(L.titulo)}</h2>
-        <p class="intro">${esc(L.desc)}</p>
-        <div id="labroot" class="lab-body"></div>
-        ${t ? `<p class="note">Relacionado con el tema <a href="#tema/${t.id}">${esc(t.titulo)}</a>.</p>` : ""}
-      </div>`;
-    const root = $("#labroot", v);
-    L.run(root);
-    let touched = false;
-    root.addEventListener("input", () => {
-      if (touched) return;
-      touched = true;
-      if (!st.labs[id]) { st.labs[id] = true; S.addXp(st, 15); toast("+15 XP · laboratorio nuevo"); }
-      if (t) S.markTask(st, t.id, "lab");
-      commit();
+  const res = h("div", { cls: "quizres" });
+  const btn = h("button", { cls: "btn", type: "button", text: "Corregir", onclick: () => {
+    let ok = 0;
+    m.quiz.forEach((q, i) => {
+      const fs = box.querySelector(`fieldset[data-i="${i}"]`), bien = sel[i] === q.a;
+      fs.classList.toggle("ok", bien); fs.classList.toggle("ko", !bien);
+      fs.querySelectorAll("label").forEach((l) => { l.classList.toggle("right", +l.querySelector("input").value === q.a); l.querySelector("input").disabled = true; });
+      if (!fs.querySelector(".exp")) fs.append(h("p", { cls: "exp", html: (bien ? "✅ " : "❌ ") + q.e }));
+      const k = `q:${m.id}:${i}`;
+      if (!bien) S.srs[k] = E.repasar(S.srs[k], false); else if (S.srs[k]) S.srs[k] = E.repasar(S.srs[k], true);
+      if (bien) ok++;
     });
+    const nota = ok / m.quiz.length, prev = S.quiz[m.id]?.best || 0;
+    S.quiz[m.id] = { best: Math.max(prev, nota), intentos: (S.quiz[m.id]?.intentos || 0) + 1 };
+    let xp = ok * 5;
+    if (nota >= 0.8 && !S.hechos[m.id]) { S.hechos[m.id] = { fecha: Date.now(), nota }; xp += 50; }
+    ganar(xp);
+    res.innerHTML = "";
+    res.append(h("p", { html: `<b>${ok} de ${m.quiz.length}</b> (${Math.round(nota * 100)} %). ` + (nota >= 0.8 ? "🎉 ¡Módulo completado!" : "Repasa la teoría y vuelve a intentarlo: necesitas un 80 %.") }),
+      h("button", { cls: "btn ghost", type: "button", text: "Repetir el test", onclick: () => { const n = quizUI(m); box.replaceWith(n); n.scrollIntoView({ behavior: "smooth" }); } }));
+    btn.remove();
+  } });
+  box.append(btn, res);
+  return box;
+}
+
+/* Interfaz común para un problema numérico */
+function problemaUI(gen, p, siguiente, o = {}) {
+  const wrap = h("div", { cls: "prob" });
+  const inp = h("input", { type: "text", enterkeyhint: "done", placeholder: p.tipo === "texto" ? "p. ej. 192.168.1.0" : "Tu respuesta", "aria-label": "Respuesta", autocomplete: "off" });
+  const fb = h("div", { cls: "fb" });
+  let hecho = false;
+  const corregir = (ev) => {
+    ev?.preventDefault();
+    if (hecho) { siguiente(); return; }
+    const ok = comprobar(p, inp.value);
+    if (!inp.value.trim()) return;
+    hecho = true;
+    fb.innerHTML = "";
+    fb.append(h("p", { cls: ok ? "good" : "bad", html: ok ? "✅ ¡Correcto!" : `❌ La respuesta es <b>${p.tipo === "texto" ? p.ans : (+p.ans.toPrecision(4)).toLocaleString("es")} ${p.unidad}</b>.` }), h("p", { cls: "sol", html: p.sol }));
+    const k = "p:" + gen.id;
+    S.srs[k] = E.repasar(S.srs[k], ok);
+    if (ok) S.resueltos++;
+    ganar(ok ? 10 : 2);
+    btn.textContent = "Siguiente →";
+    o.onResult && o.onResult(ok);
+  };
+  const btn = h("button", { cls: "btn", text: "Comprobar" });
+  wrap.append(h("p", { cls: "pq", html: p.q }), h("form", { cls: "answer", onsubmit: corregir }, [inp, p.unidad ? h("span", { cls: "unit", text: p.unidad }) : null, btn]), fb);
+  return wrap;
+}
+
+/* ===================== Diagnóstico ===================== */
+let DG = null;
+function vDiag() {
+  const box = $("v-diagnostico"); box.innerHTML = "";
+  if (!DG) {
+    box.append(h("div", { cls: "panel welcome" }, [
+      h("span", { cls: "label", text: "Diagnóstico adaptativo" }), h("h2", { text: "¿Cuánto sabes de telecomunicaciones?" }),
+      h("p", { cls: "intro", text: "Entre 10 y 18 preguntas de todo el temario. Si aciertas, la siguiente es más difícil; si fallas, más fácil. Usa «No lo sé» en lugar de adivinar: la estimación será más precisa." }),
+      h("ul", { cls: "facts" }, [h("li", {}, [h("b", { text: "Adaptativo" }), h("span", { text: "Cada pregunta se elige según tus respuestas (teoría de respuesta al ítem)." })]), h("li", {}, [h("b", { text: "4 niveles" }), h("span", { text: "Básico, intermedio, avanzado y experto." })]), h("li", {}, [h("b", { text: "Con plan" }), h("span", { text: "Al final verás qué fases dominas y qué módulos repasar." })])]),
+      h("label", { cls: "ctl" }, [h("span", { cls: "ctl-l", text: "¿Cómo te ves ahora?" }), h("select", { id: "autoev" }, [["-1.5", "Estoy empezando"], ["-0.5", "Llevo algunos cursos"], ["0.5", "Estoy terminando la carrera"], ["1.5", "Trabajo en el sector"]].map(([v, t]) => h("option", { value: v, text: t })))]),
+      h("div", { cls: "row" }, [h("button", { cls: "btn", type: "button", text: S.diag ? "Repetir el diagnóstico" : "Empezar", onclick: () => { DG = { st: E.nuevoDiagnostico(+$("autoev").value), q: null }; vDiag(); } })]),
+    ]));
+    if (S.diag) box.append(resultadoUI(S.diag));
     return;
   }
-  v.innerHTML = `
-    <div style="display:grid;gap:8px"><h2>Laboratorio</h2><p class="intro">Experimenta: mueve los controles y observa qué pasa. Es la forma más rápida de entender de verdad cada concepto.</p></div>
-    <div class="tlist">${LABS.map((L) => `<a class="tcard" href="#lab/${L.id}"><span class="ic">${L.icono}</span><b>${esc(L.titulo)}</b><span>${esc(L.desc)}</span>${st.labs[L.id] ? `<span class="chip good">Probado</span>` : ""}</a>`).join("")}</div>`;
-}
-
-// ---------- Práctica ----------
-let pmode = "repaso";
-function practica(v) {
-  const due = S.dueReviews(st);
-  v.innerHTML = `
-    <div style="display:grid;gap:8px"><h2>Práctica</h2><p class="intro">Repasa tus errores justo antes de olvidarlos, entrena el cálculo con problemas siempre nuevos y mide tu nivel con un simulacro de examen.</p></div>
-    <div class="seg" role="group" aria-label="Modo de práctica">
-      <button data-m="repaso" aria-pressed="${pmode === "repaso"}">Repaso (${due.length})</button>
-      <button data-m="problemas" aria-pressed="${pmode === "problemas"}">Problemas</button>
-      <button data-m="simulacro" aria-pressed="${pmode === "simulacro"}">Simulacro</button>
-    </div>
-    <div id="pbox" style="display:grid;gap:16px"></div>`;
-  $$(".seg button", v).forEach((b) => (b.onclick = () => { pmode = b.dataset.m; practica(v); }));
-  const box = $("#pbox", v);
-  if (pmode === "repaso") repaso(box);
-  if (pmode === "problemas") problemas(box);
-  if (pmode === "simulacro") simulacro(box);
-}
-
-function repaso(box) {
-  const due = S.dueReviews(st);
-  const pending = st.review.length;
-  if (!due.length) {
-    const next = st.review.map((r) => r.due).sort()[0];
-    box.innerHTML = `<div class="panel" style="display:grid;gap:10px"><h3>¡Nada que repasar hoy! ✨</h3>
-      <p class="note">${pending ? `Tienes ${pending} pregunta${pending > 1 ? "s" : ""} en el sistema; la próxima vuelve el ${new Date(next + "T12:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" })}.` : "Las preguntas que falles en los cuestionarios aparecerán aquí a los 1, 3, 7, 16 y 35 días."}</p>
-      <div class="row"><button class="btn ghost" id="mix">Hacer 10 preguntas al azar de temas estudiados</button></div></div>`;
-    $("#mix", box).onclick = () => {
-      const studied = TEMAS.filter((t) => st.quiz[t.id] !== undefined || S.taskDone(st, t.id, "leer"));
-      const pool = (studied.length ? studied : TEMAS.slice(0, 5)).flatMap((t) => t.quiz.map((q, i) => ({ tema: t.id, qi: i, key: null })));
-      runReview(box, shuffle(pool).slice(0, 10));
-    };
+  if (!E.terminado(DG.st)) DG.q = DG.q || E.siguiente(DG.st, BANCO);
+  if (E.terminado(DG.st) || !DG.q) {
+    const r = E.resultado(DG.st, MODULOS);
+    S.diag = { ...r, fecha: Date.now() }; DG = null; ganar(30);
+    box.append(resultadoUI(S.diag));
     return;
   }
-  runReview(box, shuffle(due));
+  const q = DG.q;
+  const n = DG.st.resp.length + 1, ord = shuffle(q.o.map((_, k) => k)), m = modById(q.mod);
+  const responder = (res) => { E.responder(DG.st, q, res); DG.q = null; vDiag(); };
+  box.append(h("div", { cls: "panel" }, [
+    h("div", { cls: "row", style: "justify-content:space-between" }, [h("span", { cls: "label", text: `Pregunta ${n} · ${m.icono} ${m.titulo}` }), h("span", { cls: "label", text: `máx. ${E.MAX_PREG}` })]),
+    h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * (n - 1)) / E.MAX_PREG}%` })]),
+    h("h3", { cls: "dq", text: q.q }),
+    h("div", { cls: "opts" }, [...ord.map((k) => h("button", { cls: "opt-btn", type: "button", text: q.o[k], onclick: () => responder(k === q.a) })), h("button", { cls: "opt-btn nose", type: "button", text: "No lo sé", onclick: () => responder("nose") })]),
+    h("button", { cls: "btn ghost", type: "button", text: "Cancelar", onclick: () => { DG = null; vDiag(); } }),
+  ]));
+}
+function resultadoUI(r) {
+  const nv = E.NIVELES[r.nivel - 1];
+  const box = h("div", { cls: "panel result" }, [
+    h("span", { cls: "label", text: "Tu resultado" + (r.fecha ? " · " + new Date(r.fecha).toLocaleDateString("es") : "") }),
+    h("div", { cls: "levels" }, E.NIVELES.map((n) => h("div", { cls: n.id === r.nivel ? "now" : "", text: n.nombre }))),
+    h("h2", { text: `Nivel ${nv.nombre.toLowerCase()}` }), h("p", { text: nv.desc }),
+    h("p", { cls: "note", text: `${r.aciertos} aciertos de ${r.total} preguntas · seguridad de la estimación: ${r.confianza}.` }),
+  ]);
+  const fases = h("div", { cls: "fasebars" });
+  for (const f of FASES) { const x = r.porFase[f.n]; if (x) fases.append(h("div", { cls: "barrow" }, [h("span", { text: `F${f.n} · ${f.nombre}` }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * x.ok) / x.n}%` })]), h("small", { text: `${x.ok}/${x.n}` })])); }
+  box.append(fases);
+  if (r.flojos.length) box.append(h("p", { html: "<b>Te conviene repasar:</b>" }), h("div", { cls: "row" }, r.flojos.map((id) => h("a", { cls: "chip", href: "#modulo/" + id, text: modById(id).icono + " " + modById(id).titulo }))));
+  const desde = r.nivel <= 1 ? "m01" : r.nivel === 2 ? (r.flojos[0] || "m05") : r.flojos[0] || "m14";
+  box.append(h("div", { cls: "row" }, [h("a", { cls: "btn", href: "#modulo/" + desde, text: "Empezar por " + modById(desde).titulo }), h("a", { cls: "btn ghost", href: "#ruta", text: "Ver la ruta completa" })]),
+    h("p", { cls: "note", text: "Las dificultades están asignadas por criterio docente, no calibradas con datos de estudiantes: el resultado orienta, no certifica." }));
+  return box;
 }
 
-function runReview(box, items) {
-  let n = 0, ok = 0;
-  const step = () => {
-    if (n >= items.length) {
-      box.innerHTML = `<div class="panel result"><b class="big">${ok}/${items.length}</b><span>Repaso terminado. Las acertadas vuelven más tarde; las falladas, mañana.</span><div class="row"><a class="btn small" href="#inicio">Volver al inicio</a></div></div>`;
-      commit();
-      return;
+/* ===================== Laboratorio ===================== */
+function vLab(id) {
+  const box = $("v-lab"); box.innerHTML = "";
+  if (!id || !labById(id)) {
+    box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Laboratorio" }), h("p", { cls: "intro", text: "Simuladores para experimentar con los conceptos: mueve los controles y observa. Aprender tocando fija lo que la teoría explica." })]));
+    const grupos = [["Señales y modulación", ["espectro", "db", "ruido", "am", "fm", "receptor"]], ["Comunicaciones digitales", ["muestreo", "linea", "constelacion", "shannon", "hamming", "ofdm"]], ["RF, antenas y medios", ["tlinea", "antena", "enlace", "fibra"]], ["Redes", ["encapsulado", "subred", "dijkstra", "tcp"]], ["Sistemas", ["erlang", "celular", "satelite", "dh"]]];
+    for (const [g, ids] of grupos) box.append(h("h3", { text: g }), h("div", { cls: "labgrid" }, ids.map(labById).map((l) => h("a", { cls: "labcard" + (S.labs.includes(l.id) ? " seen" : ""), href: "#lab/" + l.id }, [h("span", { cls: "ico", text: l.icono }), h("b", { text: l.titulo }), h("small", { text: l.desc })]))));
+    return;
+  }
+  const l = labById(id), mods = MODULOS.filter((m) => m.lab === id);
+  const cont = h("div", { cls: "panel labbox" });
+  box.append(h("a", { cls: "back", href: "#lab", text: "← Laboratorio" }), h("div", { cls: "mod-head" }, [h("span", { cls: "ico big", text: l.icono }), h("div", {}, [h("h2", { text: l.titulo }), h("p", { cls: "intro", text: l.desc })])]), cont,
+    mods.length ? h("p", { cls: "note" }, ["Relacionado con: ", ...mods.flatMap((m, i) => [i ? " · " : "", h("a", { href: "#modulo/" + m.id, text: m.titulo })])]) : null);
+  const draw = l.montar(cont);
+  requestAnimationFrame(() => draw && draw());
+  if (draw) limpiar.push(alRedimensionar(cont, draw));
+  const mq = matchMedia("(prefers-color-scheme: dark)"), re = () => draw && draw();
+  mq.addEventListener("change", re); limpiar.push(() => mq.removeEventListener("change", re));
+  if (!S.labs.includes(id)) { S.labs.push(id); ganar(15); }
+}
+
+/* ===================== Práctica ===================== */
+let modoP = "mixta", modP = "todos";
+function pendientes() { return Object.entries(S.srs).filter(([, v]) => E.vencida(v)).map(([k]) => k); }
+function vPractica() {
+  const box = $("v-practica"); box.innerHTML = "";
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Práctica activa" }), h("p", { cls: "intro", text: "Problemas numéricos con datos nuevos cada vez y repaso espaciado de lo que fallaste (vuelve a los 1, 2, 4, 8, 16 y 35 días)." })]));
+  const due = pendientes();
+  const seg = h("div", { cls: "seg", role: "group" }, [["mixta", "Problemas variados"], ["modulo", "Por módulo"], ["repaso", `Repaso (${due.length})`]].map(([v, t]) => h("button", { type: "button", "aria-pressed": String(modoP === v), text: t, onclick: () => { modoP = v; vPractica(); } })));
+  box.append(seg);
+  const area = h("div", { cls: "panel" }); box.append(area);
+  if (modoP === "repaso") { repasoUI(area); return; }
+  if (modoP === "modulo") {
+    const ops = MODULOS.filter((m) => PROBLEMAS.some((p) => p.mod === m.id));
+    const s = h("select", { "aria-label": "Módulo", onchange: (e) => { modP = e.target.value; vPractica(); } }, [h("option", { value: "todos", text: "Elige un módulo…" }), ...ops.map((m) => h("option", { value: m.id, text: `${+m.id.slice(1)}. ${m.titulo}` }))]);
+    s.value = modP; area.append(h("label", { cls: "ctl" }, [h("span", { cls: "ctl-l", text: "Módulo" }), s]));
+  }
+  const pool = PROBLEMAS.filter((p) => modoP === "mixta" ? (Object.keys(S.hechos).length >= 3 ? S.hechos[p.mod] || Math.random() < 0.3 : true) : p.mod === modP);
+  if (!pool.length) { area.append(h("p", { cls: "note", text: "Elige un módulo para empezar." })); return; }
+  const cont = h("div"); area.append(cont);
+  let racha = 0; const marcador = h("p", { cls: "note" });
+  const nuevo = () => {
+    cont.innerHTML = "";
+    const g = pool[Math.floor(Math.random() * pool.length)], m = modById(g.mod);
+    cont.append(h("span", { cls: "label", text: `${m.icono} ${m.titulo}` }), h("h3", { text: g.titulo }), problemaUI(g, g.gen(Math.random), nuevo, { onResult: (ok) => { racha = ok ? racha + 1 : 0; marcador.textContent = racha > 1 ? `🔥 ${racha} seguidos` : ""; } }), marcador);
+    cont.querySelector("input")?.focus({ preventScroll: true });
+  };
+  nuevo();
+}
+function repasoUI(area) {
+  const due = shuffle(pendientes());
+  if (!due.length) { area.append(h("p", { text: "✨ No tienes repasos pendientes hoy. Las preguntas que falles en los tests y los problemas volverán aquí en el momento justo." }), h("a", { cls: "btn", href: "#tarjetas", text: "Repasar tarjetas del glosario" })); return; }
+  const k = due[0], cont = h("div");
+  area.append(h("p", { cls: "note", text: `${due.length} elemento(s) para hoy.` }), cont);
+  if (k.startsWith("p:")) {
+    const g = PROBLEMAS.find((p) => p.id === k.slice(2));
+    if (!g) { delete S.srs[k]; save(); vPractica(); return; }
+    cont.append(h("span", { cls: "label", text: "Problema · " + modById(g.mod).titulo }), h("h3", { text: g.titulo }), problemaUI(g, g.gen(Math.random), () => { stats(); vPractica(); }));
+  } else if (k.startsWith("q:")) {
+    const q = BANCO.find((x) => x.key === k);
+    if (!q) { delete S.srs[k]; save(); vPractica(); return; }
+    const ord = shuffle(q.o.map((_, i) => i)), fb = h("div");
+    cont.append(h("span", { cls: "label", text: "Pregunta · " + modById(q.mod).titulo }), h("h3", { cls: "dq", text: q.q }),
+      h("div", { cls: "opts" }, ord.map((i) => h("button", { cls: "opt-btn", type: "button", text: q.o[i], onclick: (ev) => {
+        const ok = i === q.a; cont.querySelectorAll(".opt-btn").forEach((b) => (b.disabled = true));
+        ev.target.classList.add(ok ? "right" : "wrong");
+        S.srs[k] = E.repasar(S.srs[k], ok); ganar(ok ? 8 : 1);
+        fb.append(h("p", { html: (ok ? "✅ " : `❌ Era: <b>${q.o[q.a]}</b>. `) + q.e }), h("button", { cls: "btn", type: "button", text: "Siguiente →", onclick: () => vPractica() }));
+      } }))), fb);
+  } else { delete S.srs[k]; save(); vPractica(); }
+}
+
+/* ===================== Tarjetas ===================== */
+let carta = null, girada = false;
+function mazo() { return GLOSARIO.filter((c) => S.cat === "Todas" || c[2] === S.cat); }
+function elegirCarta() {
+  const m = mazo(), venc = m.filter((c) => E.vencida(S.srs["c:" + c[0]])), nuevas = m.filter((c) => !S.srs["c:" + c[0]]);
+  const pool = venc.length ? venc : nuevas.length ? nuevas : m;
+  carta = pool[Math.floor(Math.random() * pool.length)]; girada = false;
+}
+function vTarjetas() {
+  const box = $("v-tarjetas"); box.innerHTML = "";
+  if (!carta || !mazo().includes(carta)) elegirCarta();
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Tarjetas del glosario" }), h("p", { cls: "intro", text: `${GLOSARIO.length} términos con el sistema Leitner: si la sabes, sube de caja y vuelve más tarde; si no, vuelve mañana.` })]),
+    h("div", { cls: "seg", role: "group" }, [["termino", "Término → definición"], ["def", "Definición → término"]].map(([v, t]) => h("button", { type: "button", "aria-pressed": String(S.dir === v), text: t, onclick: () => { S.dir = v; save(); girada = false; vTarjetas(); } }))),
+    h("div", { cls: "filters" }, ["Todas", ...CATEGORIAS].map((c) => h("button", { type: "button", "aria-pressed": String(S.cat === c), text: c, onclick: () => { S.cat = c; save(); elegirCarta(); vTarjetas(); } }))));
+  const [t, d, cat] = carta, frente = S.dir === "termino" ? t : d, dorso = S.dir === "termino" ? d : t;
+  const card = h("button", { cls: "card" + (girada ? " flip" : ""), type: "button", "aria-label": "Girar tarjeta", onclick: () => { girada = true; vTarjetas(); } }, [h("span", { cls: "label", text: cat }), h("span", { cls: "front", text: frente }), girada ? h("span", { cls: "back", text: dorso }) : h("small", { cls: "note", text: "Toca para ver la respuesta" })]);
+  const marcar = (ok) => { S.srs["c:" + t] = E.repasar(S.srs["c:" + t], ok); ganar(ok ? 3 : 1); elegirCarta(); vTarjetas(); };
+  box.append(h("div", { cls: "deck" }, [card, girada ? h("div", { cls: "row" }, [h("button", { cls: "btn ghost", type: "button", text: "😕 No la sabía", onclick: () => marcar(false) }), h("button", { cls: "btn", type: "button", text: "😎 La sabía", onclick: () => marcar(true) })]) : null]));
+  const cnt = [0, 0, 0, 0, 0, 0]; let nuevas = 0, hoyN = 0;
+  for (const c of mazo()) { const s = S.srs["c:" + c[0]]; if (!s) nuevas++; else { cnt[s.caja - 1]++; if (E.vencida(s)) hoyN++; } }
+  box.append(h("div", { cls: "boxes" }, [h("div", {}, [h("b", { text: nuevas }), h("span", { cls: "label", text: "Nuevas" })]), ...cnt.map((n, i) => h("div", {}, [h("b", { text: n }), h("span", { cls: "label", text: `Caja ${i + 1}` })]))]), h("p", { cls: "note", text: `Para repasar hoy: ${hoyN}.` }));
+}
+
+/* ===================== Fórmulas ===================== */
+function vFormulas() {
+  const box = $("v-formulas"); box.innerHTML = "";
+  const q = h("input", { type: "search", placeholder: "Buscar (p. ej. Shannon, ROE, Erlang…)", "aria-label": "Buscar fórmula" });
+  const lista = h("div", { cls: "flist" });
+  const pintar = () => {
+    const s = q.value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    lista.innerHTML = "";
+    for (const m of MODULOS) {
+      const fs = m.formulas.filter(([k, f]) => !s || (k + " " + f.replace(/<[^>]+>/g, "") + " " + m.titulo).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(s));
+      if (fs.length) lista.append(h("div", { cls: "panel" }, [h("a", { href: "#modulo/" + m.id, cls: "label", text: `${m.icono} ${+m.id.slice(1)}. ${m.titulo}` }), h("dl", { cls: "formulas" }, fs.flatMap(([k, f]) => [h("dt", { text: k }), h("dd", { cls: "f", html: f })]))]));
     }
-    const it = items[n], t = TEMA[it.tema], q = t && t.quiz[it.qi];
-    if (!q) { n++; return step(); }
-    box.innerHTML = `<div class="panel" style="display:grid;gap:12px">
-      <div class="row" style="justify-content:space-between"><span class="label">${n + 1} de ${items.length} · ${esc(t.titulo)}</span>${it.key ? `<span class="chip mark">repaso ${(st.review.find((r) => r.key === it.key)?.step ?? 0) + 1}/5</span>` : ""}</div>
-      <p class="qtext" style="font-size:1.08rem">${q.q}</p>
-      <div class="opts" style="flex-direction:column;align-items:stretch">${shuffle(q.o.map((o, i) => [o, i])).map(([o, i]) => `<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>
-      <p class="why" hidden></p><div class="row" hidden id="nx"><button class="btn small">Siguiente</button></div></div>`;
-    $$(".opt", box).forEach((b) => (b.onclick = () => {
-      const right = Number(b.dataset.i) === q.a;
-      $$(".opt", box).forEach((x) => { x.disabled = true; if (Number(x.dataset.i) === q.a) x.classList.add("right"); });
-      if (!right) b.classList.add("wrong");
-      if (it.key) S.reviewResult(st, it.key, right); else if (!right) S.addMistake(st, it.tema, it.qi);
-      if (right) { ok++; S.addXp(st, 5); }
-      commit();
-      const why = $(".why", box); why.hidden = false; why.innerHTML = (right ? "✔ " : "✘ ") + q.why + ` <a href="#tema/${t.id}">Repasar el tema</a>`;
-      const nx = $("#nx", box); nx.hidden = false; $("button", nx).onclick = () => { n++; step(); }; $("button", nx).focus();
-    }));
+    if (!lista.children.length) lista.append(h("p", { cls: "note", text: "Nada coincide con tu búsqueda." }));
   };
-  step();
+  q.addEventListener("input", pintar);
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Formulario" }), h("p", { cls: "intro", text: "Todas las fórmulas del temario en un solo lugar. Ideal para repasar antes de un examen." })]), q, lista);
+  pintar();
 }
 
-let pfase = 0;
-function problemas(box) {
-  const temasCon = TEMAS.filter((t) => t.problemas && t.problemas.length && (!pfase || t.fase === pfase));
-  box.innerHTML = `
-    <div class="filters" role="group" aria-label="Fase">${[0, ...FASES.map((F) => F.n)].map((n) => `<button data-f="${n}" aria-pressed="${pfase === n}">${n ? `F${n} · ${FASES[n - 1].nombre}` : "Todas"}</button>`).join("")}</div>
-    <div class="panel" style="display:grid;gap:12px"><div class="row" style="justify-content:space-between"><span class="label" id="ptema"></span><button class="btn ghost small" id="skipp">Otro</button></div><div id="pp"></div></div>`;
-  $$(".filters button", box).forEach((b) => (b.onclick = () => { pfase = Number(b.dataset.f); problemas(box); }));
-  const next = () => {
-    const t = pick(temasCon);
-    $("#ptema", box).innerHTML = `${t.icono} <a href="#tema/${t.id}">${esc(t.titulo)}</a>`;
-    problemBox($("#pp", box), pick(t.problemas), t);
-    const f = $("#pp form", box);
-    f.addEventListener("submit", () => setTimeout(() => { if ($("#pp .sol", box)) addNext(); }, 0));
-    $("#pp [data-sol]", box).addEventListener("click", () => setTimeout(addNext, 0));
-  };
-  const addNext = () => {
-    if ($("#pp .nextp", box)) return;
-    const b = document.createElement("button"); b.className = "btn small nextp"; b.textContent = "Siguiente problema →"; b.onclick = next;
-    $("#pp", box).append(b); b.focus();
-  };
-  $("#skipp", box).onclick = next;
-  next();
+/* ===================== Examen (simulacro) ===================== */
+const N_EXAMEN = 20;
+let EX = null;
+function nuevoExamen(fase) {
+  const pool = (f) => shuffle(BANCO.filter((q) => modById(q.mod).fase === f));
+  let qs;
+  if (fase) qs = pool(fase).slice(0, N_EXAMEN);
+  else { // reparto equilibrado entre las 6 fases (4,4,3,3,3,3) y por dificultad dentro de cada fase
+    const cupo = FASES.map((f, i) => [f.n, Math.floor(N_EXAMEN / FASES.length) + (i < N_EXAMEN % FASES.length ? 1 : 0)]);
+    qs = cupo.flatMap(([f, n]) => pool(f).sort((a, b) => a.d - b.d).filter((_, i, arr) => arr.length <= n || i % Math.floor(arr.length / n) === 0).slice(0, n));
+  }
+  return { fase: fase || 0, qs: shuffle(qs).map((q) => ({ ...q, ord: shuffle(q.o.map((_, k) => k)) })), i: 0, resp: [], t0: Date.now() };
+}
+function vExamen() {
+  const box = $("v-examen"); box.innerHTML = "";
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Simulacro de examen" }), h("p", { cls: "intro", text: `${N_EXAMEN} preguntas sin ayudas ni correcciones hasta el final, como en un examen real. Al terminar ves tu nota sobre 10, el desglose por fase y las preguntas falladas, que pasan a tu repaso.` })]));
+  if (!EX) {
+    const fase = h("select", { "aria-label": "Fases" }, [h("option", { value: "", text: "Todo el temario (mezcla de las 6 fases)" }), ...FASES.map((f) => h("option", { value: f.n, text: `Solo fase ${f.n} · ${f.nombre}` }))]);
+    box.append(h("div", { cls: "panel", style: "display:grid;gap:12px" }, [h("label", { cls: "ctl" }, [h("span", { cls: "ctl-l", text: "Contenido" }), fase]),
+      h("div", { cls: "row" }, [h("button", { cls: "btn", type: "button", text: "Empezar el simulacro", onclick: () => { EX = nuevoExamen(+fase.value || 0); vExamen(); } })])]));
+    const hist = S.examenes || [];
+    if (hist.length) box.append(h("div", { cls: "panel", style: "display:grid;gap:10px" }, [h("h3", { text: "Historial" }),
+      h("ul", { cls: "res" }, hist.slice().reverse().slice(0, 10).map((x) => h("li", {}, [h("b", { text: `${x.nota.toFixed(1)} / 10` }), h("span", { text: ` — ${x.fase ? "Fase " + x.fase : "Todo el temario"} · ${new Date(x.fecha).toLocaleDateString("es", { day: "numeric", month: "short" })} · ${horas(Math.max(1, Math.round(x.min)))}` })])))]));
+    return;
+  }
+  if (EX.i >= EX.qs.length) return box.append(resultadoExamen());
+  const q = EX.qs[EX.i], m = modById(q.mod);
+  const prog = h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * EX.i) / EX.qs.length}%` })]);
+  const pnl = h("div", { cls: "panel", style: "display:grid;gap:12px" }, [
+    h("span", { cls: "label", text: `Pregunta ${EX.i + 1} de ${EX.qs.length} · Fase ${m.fase}` }), prog,
+    h("h3", { html: q.q }),
+    h("div", { cls: "opts" }, [...q.ord.map((k) => h("button", { cls: "opt-btn", type: "button", html: q.o[k], onclick: () => responder(k) })),
+      h("button", { cls: "opt-btn nose", type: "button", text: "No lo sé", onclick: () => responder(-1) })]),
+    h("div", { cls: "row" }, [h("button", { cls: "btn ghost", type: "button", text: "Abandonar", onclick: () => { EX = null; vExamen(); } })]),
+  ]);
+  function responder(k) { EX.resp[EX.i] = k; EX.i++; vExamen(); }
+  box.append(pnl);
+}
+function resultadoExamen() {
+  const ok = EX.qs.map((q, i) => EX.resp[i] === q.a), n = ok.filter(Boolean).length, nota = (10 * n) / EX.qs.length;
+  if (!EX.guardado) {
+    EX.qs.forEach((q, i) => { if (!ok[i]) S.srs[q.key] = E.repasar(S.srs[q.key], false); });
+    (S.examenes ||= []).push({ fecha: Date.now(), fase: EX.fase, nota, min: (Date.now() - EX.t0) / 60000 });
+    if (S.examenes.length > 50) S.examenes.shift();
+    EX.guardado = true; ganar(n * 4 + (nota >= 8 ? 40 : 0));
+  }
+  const porFase = FASES.map((f) => { const idx = EX.qs.map((q, i) => i).filter((i) => modById(EX.qs[i].mod).fase === f.n); return [f, idx.length, idx.filter((i) => ok[i]).length]; }).filter(([, t]) => t);
+  const veredicto = nota >= 9 ? "Sobresaliente 🏆" : nota >= 7 ? "Notable 🎉" : nota >= 6 ? "Aprobado ✅" : "Aún no: repasa los temas señalados 📚";
+  const pnl = h("div", { cls: "panel", style: "display:grid;gap:12px" }, [
+    h("span", { cls: "label", text: "Resultado" }), h("h3", { text: `${nota.toFixed(1)} / 10 · ${veredicto}` }),
+    h("p", { cls: "note", text: `${n} de ${EX.qs.length} correctas. Las falladas ya están en tu repaso espaciado.` }),
+    ...porFase.map(([f, t, k]) => h("div", { cls: "barrow" }, [h("span", { text: `F${f.n} · ${f.nombre}` }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * k) / t}%` })]), h("small", { text: `${k}/${t}` })])),
+  ]);
+  const fall = EX.qs.map((q, i) => [q, i]).filter(([, i]) => !ok[i]);
+  if (fall.length) pnl.append(h("h3", { text: "Revisa tus errores" }), ...fall.map(([q, i]) => h("div", { cls: "q ko" }, [h("p", { html: `<b>${q.q}</b>` }),
+    h("p", { html: `Tu respuesta: ${EX.resp[i] >= 0 ? q.o[EX.resp[i]] : "<i>No lo sé</i>"}<br>Correcta: <b>${q.o[q.a]}</b>` }), h("p", { cls: "exp", html: q.e }),
+    h("a", { href: "#modulo/" + q.mod, text: "Repasar: " + modById(q.mod).titulo })])));
+  pnl.append(h("div", { cls: "row" }, [h("button", { cls: "btn", type: "button", text: "Otro simulacro", onclick: () => { EX = null; vExamen(); } })]));
+  return pnl;
 }
 
-function simulacro(box) {
-  const N = 20;
-  box.innerHTML = `<div class="panel" style="display:grid;gap:12px">
-    <h3>Simulacro de examen</h3>
-    <p class="note">${N} preguntas de todas las fases (o de las que elijas), sin ver la corrección hasta el final. Calcula tu nota por fase y guarda tu evolución.</p>
-    <div class="filters" id="sf">${FASES.map((F) => `<button data-f="${F.n}" aria-pressed="true">F${F.n} · ${F.nombre}</button>`).join("")}</div>
-    <div class="row"><button class="btn" id="startx">Empezar</button></div>
-    ${st.exams.length ? `<div><span class="label">Historial</span><canvas class="plot" id="hist" style="height:150px;margin-top:6px"></canvas></div>` : ""}
-  </div>`;
-  $$("#sf button", box).forEach((b) => (b.onclick = () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true")));
-  if (st.exams.length) drawHist($("#hist", box));
-  $("#startx", box).onclick = () => {
-    const fs = $$("#sf button", box).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => Number(b.dataset.f));
-    if (!fs.length) return toast("Elige al menos una fase");
-    const pool = shuffle(TEMAS.filter((t) => fs.includes(t.fase)).flatMap((t) => t.quiz.map((q, i) => ({ t, q, i }))));
-    const items = pool.slice(0, N), ans = [];
-    let n = 0;
-    const step = () => {
-      if (n >= items.length) return end();
-      const it = items[n];
-      box.innerHTML = `<div class="panel" style="display:grid;gap:12px">
-        <div class="row" style="justify-content:space-between"><span class="label">Pregunta ${n + 1} de ${items.length}</span><span class="chip">F${it.t.fase}</span></div>
-        <div class="progress"><i style="width:${(n / items.length) * 100}%"></i></div>
-        <p class="qtext" style="font-size:1.08rem">${it.q.q}</p>
-        <div class="opts" style="flex-direction:column;align-items:stretch">${shuffle(it.q.o.map((o, i) => [o, i])).map(([o, i]) => `<button class="opt" data-i="${i}">${o}</button>`).join("")}</div></div>`;
-      $$(".opt", box).forEach((b) => (b.onclick = () => { ans.push(Number(b.dataset.i)); n++; step(); }));
-    };
-    const end = () => {
-      let ok = 0; const per = {};
-      items.forEach((it, k) => {
-        const r = ans[k] === it.q.a; if (r) ok++; else S.addMistake(st, it.t.id, it.i);
-        per[it.t.fase] = per[it.t.fase] || [0, 0]; per[it.t.fase][1]++; if (r) per[it.t.fase][0]++;
-      });
-      const score = Math.round((ok / items.length) * 100);
-      st.exams.push({ date: S.today(), score, n: items.length });
-      S.addXp(st, ok * 3); commit();
-      box.innerHTML = `<div class="panel" style="display:grid;gap:14px">
-        <div class="result"><span class="note">Nota del simulacro</span><b class="big">${score} % · ${(score / 10).toFixed(1).replace(".", ",")}/10</b><span>${score >= 80 ? "¡Excelente!" : score >= 50 ? "Aprobado. Revisa los fallos abajo." : "Hay que reforzar. Los fallos ya están en tu repaso."}</span></div>
-        <div class="scores">${Object.entries(per).map(([f, [a, b]]) => `<div><span>F${f} · ${FASES[f - 1].nombre}</span><b>${a}/${b}</b></div>`).join("")}</div>
-        <div>${items.map((it, k) => `<div class="q"><p class="qtext">${k + 1}. ${it.q.q}</p><p class="${ans[k] === it.q.a ? "ok" : "ko"}">${ans[k] === it.q.a ? "✔" : "✘"} ${it.q.o[ans[k]]}${ans[k] !== it.q.a ? ` → <span class="ok">${it.q.o[it.q.a]}</span>` : ""}</p><p class="why">${it.q.why}</p></div>`).join("")}</div>
-        <div class="row"><button class="btn" id="againx">Otro simulacro</button></div></div>`;
-      $("#againx", box).onclick = () => simulacro(box);
-    };
-    step();
+/* ===================== Tutor (Claude) ===================== */
+const SISTEMA = `Eres un profesor de ingeniería en telecomunicaciones, paciente y claro, que enseña en español a estudiantes universitarios de Latinoamérica (Honduras). 
+- Explica con intuición primero, luego con fórmulas (usa notación de texto legible, p. ej. C = B·log2(1+S/N)) y un ejemplo numérico.
+- Si el estudiante comete un error conceptual o de cálculo, señálalo con amabilidad y explica por qué.
+- Si pide un ejercicio, plantéalo sin dar la solución hasta que responda.
+- Respuestas breves (máximo ~250 palabras salvo que pida más). Usa listas cuando ayuden.
+- Si no estás seguro de un dato (por ejemplo, una norma local o una cifra reciente), dilo.`;
+const MODOS = [
+  ["profe", "Profesor: explícame un tema", "Explica con analogías cotidianas y un ejemplo numérico, y termina cada respuesta con una pregunta corta para comprobar que el estudiante lo entendió.", ["Explícame la carta de Smith con una analogía", "¿Qué diferencia hay entre baudio y bit/s?", "Resúmeme 5G en 10 líneas"]],
+  ["examen", "Examinador: hazme preguntas", "Actúa como examinador: haz una sola pregunta cada vez (conceptual o con un cálculo sencillo), espera la respuesta, corrígela explicando el porqué con una nota sobre 10 y luego haz la siguiente ajustando la dificultad.", ["Examíname de modulación digital", "Hazme preguntas de subredes", "Pregúntame de todo el temario"]],
+  ["problemas", "Problemas paso a paso", "Guía la resolución de problemas con el método socrático: no des la solución completa de golpe; plantea el primer paso, pide al estudiante que lo calcule, corrige y continúa. Usa unidades y comprueba órdenes de magnitud.", ["Ponme un ejercicio de presupuesto de enlace", "Quiero resolver un problema de Erlang B", "Ayúdame con un balance de potencia de fibra"]],
+  ["entrevista", "Entrevista técnica de trabajo", "Eres un entrevistador técnico de un operador de telecomunicaciones. Haz preguntas de entrevista reales (redes IP, radio, fibra, móviles, averías), una cada vez, y tras cada respuesta da una breve valoración y un consejo para mejorarla.", ["Empecemos la entrevista", "Entrevístame para un puesto de ingeniero de RF", "Entrevístame para un puesto de redes (NOC)"]],
+  ["averias", "Resolver una avería (caso práctico)", "Eres supervisor de un centro de operaciones de red. Plantea casos prácticos de averías (fibra, Wi-Fi, IP, DNS, móvil) y deja que el estudiante diagnostique paso a paso; da los resultados de las pruebas que pida como si fueran reales y al final evalúa su metodología.", ["Un cliente de fibra no tiene Internet y la ONT marca LOS en rojo", "El Wi-Fi de una oficina va lentísimo", "Las páginas no cargan pero el ping a 8.8.8.8 funciona"]],
+];
+let tutorMod = null, tutorCtl = null;
+function vTutor() {
+  const box = $("v-tutor"); box.innerHTML = "";
+  const arg = location.hash.split("/")[1]; if (arg && modById(arg)) tutorMod = arg;
+  const has = !!getKey();
+  const chat = h("div", { cls: "chat", "aria-live": "polite" });
+  const sel = h("select", { "aria-label": "Tema", onchange: (e) => (tutorMod = e.target.value || null) }, [h("option", { value: "", text: "Tema libre" }), ...MODULOS.map((m) => h("option", { value: m.id, text: `${+m.id.slice(1)}. ${m.titulo}` }))]);
+  sel.value = tutorMod || "";
+  const modo = MODOS.find((x) => x[0] === S.modoTutor) || MODOS[0];
+  const selModo = h("select", { "aria-label": "Modo", onchange: (e) => { S.modoTutor = e.target.value; S.tutor = []; save(); vTutor(); } }, MODOS.map(([v, t]) => h("option", { value: v, text: t })));
+  selModo.value = modo[0];
+  const say = h("textarea", { rows: 2, placeholder: "Escribe tu duda… (p. ej. ¿por qué FM resiste mejor el ruido que AM?)", "aria-label": "Mensaje" });
+  const pintar = () => {
+    chat.innerHTML = "";
+    if (!S.tutor.length) chat.append(h("p", { cls: "note", text: `Modo «${modo[1]}». Algunas ideas para empezar:` }), h("div", { cls: "row" }, modo[3].map((t) => h("button", { cls: "chip", type: "button", text: t, onclick: () => { say.value = t; enviar(); } }))));
+    for (const m of S.tutor) chat.append(h("div", { cls: "msg " + (m.role === "user" ? "me" : "ai") }, [h("div", { cls: "bubble", html: m.role === "user" ? esc(m.content) : md(m.content) })]));
+    chat.scrollTop = chat.scrollHeight;
   };
-}
-function drawHist(cv) {
-  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
-  cv.width = w * dpr; cv.height = h * dpr;
-  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
-  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const ex = st.exams.slice(-20), pad = 28;
-  ctx.strokeStyle = css("--line"); ctx.fillStyle = css("--muted"); ctx.font = "11px Nunito, sans-serif";
-  [0, 50, 100].forEach((y) => { const Y = h - pad / 2 - (y / 100) * (h - pad); ctx.beginPath(); ctx.moveTo(pad, Y); ctx.lineTo(w - 8, Y); ctx.stroke(); ctx.fillText(y + "%", 2, Y + 4); });
-  ctx.strokeStyle = css("--accent"); ctx.fillStyle = css("--accent"); ctx.lineWidth = 2; ctx.beginPath();
-  ex.forEach((e, i) => { const X = pad + (ex.length === 1 ? (w - pad) / 2 : (i / (ex.length - 1)) * (w - pad - 12)), Y = h - pad / 2 - (e.score / 100) * (h - pad); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
-  ctx.stroke();
-  ex.forEach((e, i) => { const X = pad + (ex.length === 1 ? (w - pad) / 2 : (i / (ex.length - 1)) * (w - pad - 12)), Y = h - pad / 2 - (e.score / 100) * (h - pad); ctx.beginPath(); ctx.arc(X, Y, 3.5, 0, 7); ctx.fill(); });
-}
-
-// ---------- Tarjetas ----------
-let cfase = 0, cdir = "term";
-function tarjetas(v) {
-  const deck = GLOSARIO.filter(([, , f]) => !cfase || f === cfase);
-  const due = deck.filter(([t]) => S.cardDue(st, t));
-  const boxes = [1, 2, 3, 4, 5].map((b) => deck.filter(([t]) => (st.cards[t]?.box || 0) === b).length);
-  v.innerHTML = `
-    <div style="display:grid;gap:8px"><h2>Tarjetas del glosario</h2><p class="intro">${GLOSARIO.length} conceptos y siglas con el sistema Leitner: si aciertas, la tarjeta sube de caja y aparece menos; si fallas, vuelve a la caja 1.</p></div>
-    <div class="row" style="justify-content:space-between">
-      <div class="seg" role="group" aria-label="Qué se muestra primero"><button data-d="term" aria-pressed="${cdir === "term"}">Término → definición</button><button data-d="def" aria-pressed="${cdir === "def"}">Definición → término</button></div>
-    </div>
-    <div class="filters">${[0, ...FASES.map((F) => F.n)].map((n) => `<button data-f="${n}" aria-pressed="${cfase === n}">${n ? `F${n}` : "Todas"}</button>`).join("")}</div>
-    <div class="deck">
-      <div class="card" id="card" tabindex="0" role="button" aria-label="Girar la tarjeta"></div>
-      <div class="row" id="cbtns"></div>
-      <div class="boxes"><span>Nuevas: ${deck.filter(([t]) => !st.cards[t]).length}</span>${boxes.map((n, i) => `<span>Caja ${i + 1}: ${n}</span>`).join("")}<span>Para hoy: ${due.length}</span></div>
-    </div>`;
-  $$(".seg button", v).forEach((b) => (b.onclick = () => { cdir = b.dataset.d; tarjetas(v); }));
-  $$(".filters button", v).forEach((b) => (b.onclick = () => { cfase = Number(b.dataset.f); tarjetas(v); }));
-  const queue = shuffle(due.filter(([t]) => st.cards[t])).concat(shuffle(due.filter(([t]) => !st.cards[t])).slice(0, 15));
-  let k = 0, flipped = false;
-  const card = $("#card", v), btns = $("#cbtns", v);
-  const show = () => {
-    if (k >= queue.length) {
-      card.innerHTML = `<div class="def">🎉 ¡Tarjetas del día completadas!</div><div class="note">Vuelve mañana o elige otra fase.</div>`;
-      btns.innerHTML = ""; return;
-    }
-    const [term, def] = queue[k];
-    const front = cdir === "term" ? `<div class="term">${esc(term)}</div>` : `<div class="def">${esc(def)}</div>`;
-    const back = cdir === "term" ? `<div class="def">${esc(def)}</div>` : `<div class="term">${esc(term)}</div>`;
-    card.innerHTML = flipped ? front + back : front + `<div class="note">Toca para girar</div>`;
-    btns.innerHTML = flipped ? `<button class="btn ghost" data-r="0">No lo sabía</button><button class="btn" data-r="1">Lo sabía</button>` : `<button class="btn ghost" data-flip>Girar</button>`;
-    $$("[data-r]", btns).forEach((b) => (b.onclick = () => {
-      const ok = b.dataset.r === "1";
-      S.cardResult(st, term, ok); if (ok) S.addXp(st, 2); commit();
-      k++; flipped = false; show();
-    }));
-    const fb = $("[data-flip]", btns); if (fb) fb.onclick = flip;
-  };
-  const flip = () => { if (k < queue.length && !flipped) { flipped = true; show(); } };
-  card.onclick = flip;
-  card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
-  show();
-}
-
-// ---------- Tutor ----------
-let chat = { sit: SITUACIONES[0].id, msgs: [] };
-function tutor(v) {
-  const about = sessionStorage.getItem("telecomall:askabout");
-  sessionStorage.removeItem("telecomall:askabout");
-  if (about) chat = { sit: "profe", msgs: [] };
-  const sit = SITUACIONES.find((s) => s.id === chat.sit);
-  const hasKey = !!getKey();
-  v.innerHTML = `
-    <div style="display:grid;gap:8px"><h2>Tutor con Claude</h2><p class="intro">Elige un modo y conversa: te explica, te examina, te guía en un problema, simula una entrevista técnica o un caso de avería.</p></div>
-    <div class="row"><label class="label" for="sit">Modo</label><select id="sit" style="width:auto;flex:1;min-width:220px">${SITUACIONES.map((s) => `<option value="${s.id}" ${s.id === chat.sit ? "selected" : ""}>${s.nombre}</option>`).join("")}</select><button class="btn ghost small" id="restart">Empezar de nuevo</button></div>
-    <div class="panel" style="display:grid;gap:12px">
-      <div class="chat" id="chat"></div>
-      <form class="composer" id="composer"><input type="text" id="say" placeholder="Escribe tu pregunta o respuesta…" autocomplete="off"><button class="btn" id="send">Enviar</button></form>
-      ${hasKey ? "" : `<p class="note">Para usar el tutor, añade tu clave de API de Claude en <a href="#ajustes">Ajustes</a>. Se guarda solo en este navegador.</p>`}
-    </div>`;
-  const box = $("#chat", v);
-  const render = () => {
-    box.innerHTML = `<div class="msg bot">${esc(sit.intro)}</div>` + chat.msgs.map((m) => `<div class="msg ${m.role === "user" ? "me" : "bot"}">${esc(m.content)}</div>`).join("");
-    box.scrollTop = box.scrollHeight;
-  };
-  render();
-  $("#sit", v).onchange = (e) => { chat = { sit: e.target.value, msgs: [] }; tutor(v); };
-  $("#restart", v).onclick = () => { chat.msgs = []; tutor(v); };
-  let busy = false;
-  const send = async (text) => {
-    if (busy || !text) return;
-    if (!getKey()) { toast("Añade tu clave de API en Ajustes"); return; }
-    busy = true; $("#send", v).disabled = true;
-    chat.msgs.push({ role: "user", content: text });
-    render();
-    const bubble = document.createElement("div"); bubble.className = "msg bot"; bubble.textContent = "…"; box.append(bubble);
+  async function enviar(ev) {
+    ev?.preventDefault();
+    const txt = say.value.trim(); if (!txt || tutorCtl) return;
+    say.value = "";
+    S.tutor.push({ role: "user", content: txt }); save(); pintar();
+    const burb = h("div", { cls: "bubble", html: "<span class='typing'>…</span>" }); chat.append(h("div", { cls: "msg ai" }, [burb])); chat.scrollTop = chat.scrollHeight;
+    tutorCtl = new AbortController();
+    const m = tutorMod && modById(tutorMod);
+    const sys = SISTEMA + "\n\nModo de la sesión: " + modo[2] + (m ? `\n\nEl estudiante está estudiando el módulo «${m.titulo}»: ${m.resumen}` : "") + (S.diag ? `\nSu nivel estimado es ${E.NIVELES[S.diag.nivel - 1].nombre.toLowerCase()}.` : "");
     try {
-      const nivel = st.diag ? `Nivel estimado del estudiante: ${st.diag.nombre}.` : "Nivel del estudiante desconocido.";
-      const system = `${sit.sys}\n\nResponde siempre en español, de forma breve (máximo unos 200 palabras salvo que pidan más), sin Markdown complejo (usa texto plano y guiones). ${nivel}\nTemario de la app:\n${INDICE_TEXTO}`;
-      const messages = [{ role: "user", content: `(Contexto: el tutor empezó diciendo: «${sit.intro}»)` }, { role: "assistant", content: sit.intro }, ...chat.msgs];
-      const txt = await ask({ system, messages, effort: "low", onText: (t) => { bubble.textContent = t; box.scrollTop = box.scrollHeight; } });
-      chat.msgs.push({ role: "assistant", content: txt });
-      S.addXp(st, 3); commit();
+      const resp = await ask({ system: sys, messages: S.tutor.slice(-16).map(({ role, content }) => ({ role, content })), effort: "low", signal: tutorCtl.signal, onText: (t) => { burb.innerHTML = md(t); chat.scrollTop = chat.scrollHeight; } });
+      S.tutor.push({ role: "assistant", content: resp }); ganar(5);
     } catch (e) {
-      bubble.textContent = errorText(e.code);
-      chat.msgs.pop();
-    }
-    busy = false; $("#send", v).disabled = false;
-  };
-  $("#composer", v).onsubmit = (e) => { e.preventDefault(); const t = $("#say", v).value.trim(); $("#say", v).value = ""; send(t); };
-  if (about) send(`Explícame el tema «${about}» empezando por lo esencial.`);
+      S.tutor.pop(); say.value = txt;
+      burb.innerHTML = `<span class="bad">${errorText(e.code)}</span>`;
+    } finally { tutorCtl = null; save(); }
+  }
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Tutor con Claude" }), h("p", { cls: "intro", text: "Un profesor disponible a cualquier hora: explica, pone ejercicios y corrige tu razonamiento." })]),
+    !has ? h("p", { cls: "panel tip", html: "Para usar el tutor, añade tu clave de API de Claude en <a href='#ajustes'>Ajustes</a>. El resto de la app funciona sin clave." }) : null,
+    h("div", { cls: "row" }, [h("label", { cls: "ctl", style: "flex:1;min-width:220px" }, [h("span", { cls: "ctl-l", text: "Modo" }), selModo]), h("label", { cls: "ctl", style: "flex:1;min-width:220px" }, [h("span", { cls: "ctl-l", text: "Contexto" }), sel]), h("button", { cls: "btn ghost", type: "button", text: "Nueva conversación", onclick: () => { tutorCtl?.abort(); S.tutor = []; save(); pintar(); } })]),
+    h("div", { cls: "panel", style: "display:grid;gap:12px" }, [chat, h("form", { cls: "composer", onsubmit: enviar }, [say, h("button", { cls: "btn", text: "Enviar", disabled: !has })])]));
+  say.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } });
+  pintar();
+}
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function md(s) {
+  let t = esc(s);
+  t = t.replace(/```([\s\S]*?)```/g, (_, c) => `<pre>${c.trim()}</pre>`).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|\W)\*([^*\n]+)\*/g, "$1<i>$2</i>");
+  t = t.replace(/^#{1,4} (.+)$/gm, "<b>$1</b>").replace(/^\s*[-•] (.+)$/gm, "<li>$1</li>").replace(/^\s*\d+\. (.+)$/gm, "<li>$1</li>");
+  t = t.replace(/(<li>[\s\S]*?<\/li>)(?!\s*<li>)/g, "<ul>$1</ul>").replace(/<\/ul>\s*<ul>/g, "");
+  return t.split(/\n{2,}/).map((p) => (/^<(ul|pre)/.test(p) ? p : `<p>${p.replace(/\n/g, "<br>")}</p>`)).join("");
 }
 
-// ---------- Recursos ----------
-function recursos(v) {
-  v.innerHTML = `<div style="display:grid;gap:8px"><h2>Recursos gratuitos</h2><p class="intro">Para ampliar, practicar con herramientas reales y preparar certificaciones.</p></div>` +
-    RECURSOS.map(([h, items]) => `<div style="display:grid;gap:10px"><h3>${h}</h3><div class="res">${items.map(([u, t, d]) => `<a href="${u}" target="_blank" rel="noopener"><b>${esc(t)} ↗</b><span>${esc(d)}</span></a>`).join("")}</div></div>`).join("");
+/* ===================== Recursos ===================== */
+function vRecursos() {
+  const box = $("v-recursos"); box.innerHTML = "";
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Recursos" }), h("p", { cls: "intro", text: "Cursos gratuitos, herramientas para practicar, normas oficiales y los libros de referencia de la carrera." })]));
+  box.append(h("a", { cls: "panel big", href: "telecomall/" }, [h("span", { cls: "label", text: "Incluida en este sitio" }), h("b", { text: "📡 Telecomall, la otra versión" }), h("small", { text: "Temas extra como par trenzado y coaxial, Wi-Fi y Bluetooth, gestión de redes y tendencias, con sus propios laboratorios." })]));
+  for (const g of RECURSOS) box.append(h("div", { cls: "panel" }, [h("h3", { text: g.cat }), h("ul", { cls: "res" }, g.items.map(([t, u, d]) => h("li", {}, [u ? h("a", { href: u, target: "_blank", rel: "noopener", text: t }) : h("b", { text: t }), h("span", { text: " — " + d })])))]));
 }
 
-// ---------- Ajustes ----------
-function ajustes(v) {
-  const theme = localStorage.getItem("telecomall:theme") || "auto";
-  v.innerHTML = `
-    <div style="display:grid;gap:8px"><h2>Ajustes</h2></div>
-    <div class="panel" style="display:grid;gap:12px">
-      <h3>Perfil</h3>
-      <label class="ctl" style="max-width:360px"><span>Tu nombre</span><input type="text" id="nm" value="${esc(st.name)}"></label>
-      <div><span class="label">Tema</span><div class="seg" id="th" style="margin-top:6px">${[["auto", "Automático"], ["light", "Claro"], ["dark", "Oscuro"]].map(([k, t]) => `<button data-t="${k}" aria-pressed="${theme === k}">${t}</button>`).join("")}</div></div>
-    </div>
-    <div class="panel" style="display:grid;gap:12px">
-      <h3>Clave de API de Claude</h3>
-      <p class="note">Necesaria solo para el tutor. Consíguela en console.anthropic.com. Se guarda únicamente en este navegador y se envía solo a la API de Anthropic.</p>
-      <div class="row"><input type="password" id="key" placeholder="sk-ant-…" value="${getKey() ? "••••••••••••" : ""}" style="flex:1;min-width:220px" autocomplete="off"><button class="btn small" id="savek">Guardar</button><button class="btn ghost small" id="delk">Borrar</button></div>
-    </div>
-    <div class="panel" style="display:grid;gap:12px">
-      <h3>Tu progreso</h3>
-      <p class="note">Todo se guarda en este navegador. Exporta una copia para pasarla a otro dispositivo.</p>
-      <div class="row"><button class="btn ghost small" id="exp">Exportar progreso</button><label class="btn ghost small">Importar<input type="file" id="imp" accept="application/json" hidden></label><button class="btn ghost small" id="rst">Borrar todo el progreso</button></div>
-    </div>`;
-  $("#nm", v).onchange = (e) => { st.name = e.target.value.trim().slice(0, 40); commit(); toast("Nombre guardado"); };
-  $$("#th button", v).forEach((b) => (b.onclick = () => { localStorage.setItem("telecomall:theme", b.dataset.t); applyTheme(); ajustes(v); }));
-  $("#savek", v).onclick = () => { const k = $("#key", v).value.trim(); if (k && !k.startsWith("•")) { setKey(k); toast("Clave guardada"); ajustes(v); } };
-  $("#delk", v).onclick = () => { setKey(""); toast("Clave borrada"); ajustes(v); };
-  $("#exp", v).onclick = () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(st, null, 2)], { type: "application/json" }));
-    a.download = `telecomall-progreso-${S.today()}.json`; a.click();
-  };
-  $("#imp", v).onchange = async (e) => {
-    try { const data = JSON.parse(await e.target.files[0].text()); if (data.v !== 1) throw 0; S.replace(data); commit(); toast("Progreso importado"); route(); }
-    catch { toast("El archivo no es un progreso válido"); }
-  };
-  $("#rst", v).onclick = () => {
-    if (!confirm("¿Seguro? Se borrará todo tu progreso de este navegador.")) return;
-    S.reset(); commit(); location.hash = "#bienvenida";
-  };
+/* ===================== Ajustes ===================== */
+function vAjustes() {
+  const box = $("v-ajustes"); box.innerHTML = "";
+  const key = h("input", { type: "password", placeholder: "sk-ant-…", autocomplete: "off", "aria-label": "Clave de API" });
+  const estado = h("p", { cls: "note", text: getKey() ? `Clave guardada en este navegador. Modelo: ${MODEL}.` : "Sin clave: el tutor está desactivado." });
+  const file = h("input", { type: "file", accept: "application/json", hidden: true, onchange: async (e) => {
+    try { const d = JSON.parse(await e.target.files[0].text()); if (typeof d.xp !== "number") throw 0; S = { ...BASE, ...d }; save(); aplicarTema(); stats(); toast("Progreso importado"); vAjustes(); } catch { alert("El archivo no es un progreso válido de TeleClau."); }
+  } });
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Ajustes" })]),
+    h("div", { cls: "panel", style: "display:grid;gap:10px" }, [h("h3", { text: "Apariencia" }), h("div", { cls: "seg", role: "group" }, [["auto", "Automático"], ["light", "Claro"], ["dark", "Oscuro"]].map(([v, t]) => h("button", { type: "button", "aria-pressed": String(S.tema === v), text: t, onclick: () => { S.tema = v; save(); aplicarTema(); vAjustes(); } })))]),
+    h("div", { cls: "panel", style: "display:grid;gap:10px" }, [h("h3", { text: "Tutor con Claude (opcional)" }),
+      h("p", { cls: "note", html: "Crea una clave en <a href='https://platform.claude.com/' target='_blank' rel='noopener'>platform.claude.com</a> (el uso se cobra en esa cuenta). La clave se guarda solo en este navegador y se envía únicamente a la API de Claude. No la uses en computadoras compartidas." }),
+      h("form", { cls: "row", onsubmit: (e) => { e.preventDefault(); if (key.value.trim()) { setKey(key.value.trim()); key.value = ""; toast("Clave guardada"); vAjustes(); } } }, [key, h("button", { cls: "btn", text: "Guardar" }), getKey() ? h("button", { cls: "btn ghost", type: "button", text: "Olvidar clave", onclick: () => { setKey(""); vAjustes(); } }) : null]), estado]),
+    h("div", { cls: "panel", style: "display:grid;gap:10px" }, [h("h3", { text: "Tu progreso" }), h("p", { cls: "note", text: "Se guarda en este navegador. Exporta una copia para pasarla a otro dispositivo." }),
+      h("div", { cls: "row" }, [h("button", { cls: "btn ghost", type: "button", text: "Exportar", onclick: () => { const { tutor, ...rest } = S; const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(rest, null, 1)], { type: "application/json" })), download: "teleclau-progreso.json" }); a.click(); } }),
+        h("button", { cls: "btn ghost", type: "button", text: "Importar", onclick: () => file.click() }), file,
+        h("button", { cls: "btn danger", type: "button", text: "Borrar todo el progreso", onclick: () => { if (confirm("¿Seguro? Se borrará tu XP, módulos completados y repasos.")) { S = { ...BASE, tema: S.tema }; save(); stats(); vAjustes(); } } })])]),
+    h("p", { cls: "note", text: "TeleClau · contenido educativo. Revisa siempre las normas vigentes y la bibliografía de tu curso." }));
 }
 
-// ---------- Arranque ----------
-route();
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+/* ===================== Arranque ===================== */
+aplicarTema();
+stats();
+ruta();
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    const urls = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((e) => e.name)];
+    (reg.active || reg.installing || reg.waiting)?.postMessage({ cache: urls });
+  }).catch(() => {});
 }

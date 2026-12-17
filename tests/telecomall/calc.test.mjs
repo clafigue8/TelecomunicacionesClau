@@ -1,5 +1,5 @@
 // Pruebas de los cálculos de telecomunicaciones (node tests/calc.test.mjs).
-import * as c from "../js/calc.js";
+import * as c from "../../telecomall/js/calc.js";
 
 let fails = 0, n = 0;
 function eq(name, got, want, tol = 0.01) {

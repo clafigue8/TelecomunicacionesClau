@@ -1,10 +1,10 @@
 {
-  "name": "telecomall",
+  "name": "teleclau",
   "private": true,
   "type": "module",
-  "description": "Sitio estático para aprender telecomunicaciones. Node solo hace falta para ejecutar las pruebas.",
+  "description": "Aplicación interactiva para aprender telecomunicaciones (sitio estático).",
   "scripts": {
-    "test": "node tests/calc.test.mjs && node tests/content.test.mjs && node tests/store.test.mjs",
-    "start": "python3 -m http.server 8080"
+    "test": "node tests/contenido.test.mjs && node tests/dsp.test.mjs && node tests/motor.test.mjs && node tests/telecomall/calc.test.mjs && node tests/telecomall/content.test.mjs && node tests/telecomall/store.test.mjs",
+    "serve": "python3 -m http.server 8000"
   }
 }

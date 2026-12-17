@@ -9,7 +9,7 @@ function loadSdk() {
 }
 
 export const MODEL = "claude-opus-5-5";
-const KEY = "telecomall:apikey";
+const KEY = "teleclau:apikey";
 
 export function getKey() {
   try { return localStorage.getItem(KEY) || ""; } catch { return ""; }

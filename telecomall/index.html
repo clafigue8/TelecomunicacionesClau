@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Aprende telecomunicaciones de forma interactiva: señales, decibelios, modulación, fibra, antenas, redes IP, móviles, satélite y más, con laboratorios, problemas y tutor.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f4ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161a2b" media="(prefers-color-scheme: dark)">
+<title>Telecomall</title>
+<link rel="icon" type="image/svg+xml" href="assets/icon/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Telecomall">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="waves" aria-hidden="true">
+  <svg viewBox="0 0 1200 200" preserveAspectRatio="none"><path d="M0 100 Q 75 20 150 100 T 300 100 T 450 100 T 600 100 T 750 100 T 900 100 T 1050 100 T 1200 100"/></svg>
+  <svg viewBox="0 0 1200 200" preserveAspectRatio="none"><path d="M0 100 Q 50 40 100 100 T 200 100 T 300 100 T 400 100 T 500 100 T 600 100 T 700 100 T 800 100 T 900 100 T 1000 100 T 1100 100 T 1200 100"/></svg>
+</div>
+
+<header class="wrap">
+  <div class="hero">
+    <div class="top">
+      <div>
+        <h1><a href="#inicio" class="brand" title="Ir al inicio">Telecomall</a></h1>
+        <p class="tagline">Telecomunicaciones de cero a experto, practicando. · <a href="../">← Volver a TeleClau</a></p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="label">XP</span><b id="xp">0</b></div>
+        <div class="stat"><span class="label">Racha</span><b id="streak">0</b></div>
+        <div class="stat"><span class="label">Ruta</span><b id="planpct">0%</b></div>
+        <div class="stat"><span class="label">Horas</span><b id="hours">0h</b></div>
+      </div>
+    </div>
+    <div class="ruler" aria-label="Fases de la ruta">
+      <div class="ruler-track" id="ruler"></div>
+      <div class="ruler-legend"><span><i class="sw" style="background:var(--accent)"></i><span id="nowtxt">Haz el diagnóstico para saber por dónde empezar</span></span></div>
+    </div>
+  </div>
+</header>
+
+<nav><div class="wrap tabs" id="tabs">
+  <a href="#inicio">Inicio</a><a href="#ruta">Ruta</a><a href="#temas">Temas</a><a href="#lab">Laboratorio</a><a href="#practica">Práctica</a><a href="#tarjetas">Tarjetas</a><a href="#tutor">Tutor</a><a href="#recursos">Recursos</a><a href="#ajustes">Ajustes</a>
+</div></nav>
+
+<main class="wrap" id="main" tabindex="-1"></main>
+
+<footer class="wrap">
+  <p class="note">Telecomall · Aprendizaje interactivo de telecomunicaciones. Tu progreso se guarda solo en este navegador. Las cifras de los ejemplos son valores típicos orientativos.</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

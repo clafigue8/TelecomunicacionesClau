@@ -1,7 +1,7 @@
 // Comprueba que el contenido es coherente y que todos los generadores de problemas funcionan.
-import { FASES, TEMAS, GLOSARIO, tareasDe } from "../js/data/index.js";
-import { LABS } from "../js/labs.js";
-import { GEN, check } from "../js/problems.js";
+import { FASES, TEMAS, GLOSARIO, tareasDe } from "../../telecomall/js/data/index.js";
+import { LABS } from "../../telecomall/js/labs.js";
+import { GEN, check } from "../../telecomall/js/problems.js";
 
 let fails = 0;
 const bad = (msg) => { fails++; console.error("✗ " + msg); };

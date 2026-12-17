@@ -1,6 +1,6 @@
 // Pruebas de racha, repaso espaciado, tarjetas Leitner y diagnóstico adaptativo.
-import * as S from "../js/store.js";
-import * as D from "../js/diag.js";
+import * as S from "../../telecomall/js/store.js";
+import * as D from "../../telecomall/js/diag.js";
 
 let fails = 0, n = 0;
 const eq = (name, got, want) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) { fails++; console.error(`✗ ${name}: ${JSON.stringify(got)} ≠ ${JSON.stringify(want)}`); } };
