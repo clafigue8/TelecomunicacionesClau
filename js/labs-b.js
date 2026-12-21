@@ -218,7 +218,15 @@ export const LABS_B = [
         const arbol = new Set(Object.entries(st.prev).filter(([v]) => st.fijo.includes(v)).map(([v, u]) => [u, v].sort().join("")));
         const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
         svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Grafo de routers");
-        const add = (t, a, txt) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.append(e); return e; };
+        const add = (t, a, txt, padre = svg) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; padre.append(e); return e; };
+        // esferas con brillo y sombra para los nodos (aspecto 3D)
+        const defs = add("defs", {});
+        for (const [id, col] of [["esfF", P.accent], ["esfA", P.a3], ["esfN", "#3a4762"]]) {
+          const g = add("radialGradient", { id, cx: "35%", cy: "30%", r: "70%" }, null, defs);
+          add("stop", { offset: "0", "stop-color": "#ffffff" }, null, g); add("stop", { offset: ".28", "stop-color": col }, null, g); add("stop", { offset: "1", "stop-color": "#0a1020" }, null, g);
+        }
+        const fl = add("filter", { id: "somb", x: "-50%", y: "-50%", width: "200%", height: "200%" }, null, defs);
+        add("feDropShadow", { dx: 0, dy: 5, stdDeviation: 3.5, "flood-color": "#000", "flood-opacity": ".55" }, null, fl);
         for (const [a, b, c] of enl) {
           const [x1, y1] = nodos[a], [x2, y2] = nodos[b], on = arbol.has([a, b].sort().join(""));
           add("line", { x1: x1 * W, y1: y1 * H, x2: x2 * W, y2: y2 * H, stroke: on ? P.accent : P.line, "stroke-width": on ? 5 : 2 });
@@ -227,8 +235,8 @@ export const LABS_B = [
         }
         for (const [k, [x, y]] of Object.entries(nodos)) {
           const fij = st.fijo.includes(k), act = st.u === k && paso < 99;
-          add("circle", { cx: x * W, cy: y * H, r: 20, fill: act ? P.a3 : fij ? P.accent : P.bg, stroke: P.ink, "stroke-width": 1.5 });
-          add("text", { x: x * W, y: y * H + 5, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: fij || act ? P.bg : P.ink }, k);
+          add("circle", { cx: x * W, cy: y * H, r: 21, fill: act ? "url(#esfA)" : fij ? "url(#esfF)" : "url(#esfN)", filter: "url(#somb)" });
+          add("text", { x: x * W, y: y * H + 5, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#fff", style: "paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:2.5px" }, k);
           add("text", { x: x * W, y: y * H - 26, "text-anchor": "middle", "font-size": 12, fill: P.muted }, st.dist[k] === Infinity ? "∞" : st.dist[k]);
         }
         svgBox.innerHTML = ""; svgBox.append(svg);
@@ -313,7 +321,9 @@ export const LABS_B = [
           if (x < -s || x > w + s || y < -s || y > H + s) continue;
           const k = clase(q, r);
           c.beginPath(); for (let t = 0; t < 6; t++) { const an = (Math.PI / 3) * t + Math.PI / 6; c.lineTo(x + s * 0.97 * Math.cos(an), y + s * 0.97 * Math.sin(an)); } c.closePath();
-          c.fillStyle = cols[k % cols.length]; c.globalAlpha = k === clase(0, 0) ? 1 : 0.45; c.fill(); c.globalAlpha = 1; c.strokeStyle = P.bg; c.stroke();
+          c.fillStyle = cols[k % cols.length]; c.globalAlpha = k === clase(0, 0) ? 1 : 0.55; c.fill(); c.globalAlpha = 1;
+          const bis = c.createLinearGradient(x - s, y - s, x + s, y + s); bis.addColorStop(0, "rgba(255,255,255,.35)"); bis.addColorStop(0.5, "rgba(255,255,255,0)"); bis.addColorStop(1, "rgba(0,0,0,.35)");
+          c.fillStyle = bis; c.fill(); c.lineWidth = 2; c.strokeStyle = P.bg; c.stroke(); c.lineWidth = 1;
           c.fillStyle = "#2a2030"; c.font = `${Math.max(9, s * 0.5)}px Nunito`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String.fromCharCode(65 + (k % 26)), x, y);
         }
         const DR = Math.sqrt(3 * N), si = 10 * Math.log10(DR ** n / 6);

@@ -7,14 +7,15 @@ import { rng } from "../js/dsp.js";
 
 // Los laboratorios usan el DOM, así que solo leemos sus identificadores del código fuente.
 import { readFileSync } from "node:fs";
-const fuente = readFileSync(new URL("../js/labs-a.js", import.meta.url), "utf8") + readFileSync(new URL("../js/labs-b.js", import.meta.url), "utf8");
+const fuente = readFileSync(new URL("../js/labs-a.js", import.meta.url), "utf8") + readFileSync(new URL("../js/labs-b.js", import.meta.url), "utf8") + readFileSync(new URL("../js/labs-c.js", import.meta.url), "utf8");
 const LAB_IDS = [...fuente.matchAll(/\{ id: "([a-z]+)", icono/g)].map((m) => m[1]);
 
 const MOD = MODULOS;
-assert.equal(MOD.length, 32, "32 módulos");
+assert.equal(MOD.length, 37, "37 módulos");
 assert.equal(new Set(MOD.map((m) => m.id)).size, MOD.length, "ids únicos");
 MOD.forEach((m, i) => {
-  assert.equal(m.id, "m" + String(i + 1).padStart(2, "0"), "orden de ids " + m.id);
+  assert.ok(/^m\d\d$/.test(m.id) && m.num === i + 1, "id y número " + m.id);
+  if (i) assert.ok(MOD[i - 1].fase <= m.fase, "orden por fase " + m.id);
   for (const k of ["titulo", "resumen", "teoria", "ejemplo", "error", "icono"]) assert.ok(m[k], `${m.id} sin ${k}`);
   assert.ok(m.fase >= 1 && m.fase <= 6);
   assert.ok(m.formulas.length >= 2, m.id + " fórmulas");
@@ -33,7 +34,7 @@ MOD.forEach((m, i) => {
     assert.equal(a, c, `${m.id}: <${tag}> desequilibrado`);
   }
 });
-for (const l of LAB_IDS) assert.ok(MOD.some((m) => m.lab === l) || ["encapsulado"].includes(l), `laboratorio huérfano ${l}`);
+for (const l of LAB_IDS) assert.ok(MOD.some((m) => m.lab === l) || ["encapsulado", "modtiempo"].includes(l), `laboratorio huérfano ${l}`);
 const dif = [1, 2, 3, 4].map((d) => MOD.flatMap((m) => m.quiz).filter((q) => q.d === d).length);
 assert.ok(dif.every((n) => n >= 15), "suficientes preguntas por dificultad: " + dif);
 

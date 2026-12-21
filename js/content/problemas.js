@@ -355,6 +355,81 @@ export const PROBLEMAS = [
     return { q: `Densidad de potencia (W/m²) a <b>${d} m</b> de una antena con PIRE de <b>${p} W</b>.`, ans: v, unidad: "W/m²", tol: 0.02,
       sol: `S = PIRE/(4πr²) = ${p}/(4π·${d * d}) = <b>${n(v)} W/m²</b>.` };
   } },
+  /* ---- Incorporados de Telecomall y del módulo de routers ---- */
+  { id: "periodo", mod: "m02", titulo: "Periodo de una señal", gen(r) {
+    const fk = pick(r, [1, 2, 4, 5, 8, 10, 20, 25, 50, 100, 250]);
+    const v = 1000 / fk;
+    return { q: `¿Cuál es el periodo de una señal de <b>${fk} kHz</b>? (en µs)`, ans: v, unidad: "µs", tol: 0.01,
+      sol: `T = 1/f = 1/(${fk}×10³) s = <b>${n(v)} µs</b>.` };
+  } },
+  { id: "ganancia", mod: "m03", titulo: "Ganancia de un amplificador", gen(r) {
+    const pin = pick(r, [1, 2, 5, 10]), g = pick(r, [10, 13, 20, 23, 30]), pout = pin * 10 ** (g / 10);
+    return { q: `Un amplificador recibe <b>${pin} mW</b> y entrega <b>${n(pout)} mW</b>. ¿Cuál es su ganancia en dB?`, ans: g, unidad: "dB", tol: 0.1, abs: true,
+      sol: `G = 10·log(${n(pout)}/${pin}) = <b>${g} dB</b>.` };
+  } },
+  { id: "snr", mod: "m04", titulo: "SNR a partir de dBm", gen(r) {
+    const nn = int(r, -115, -95), sv = int(r, nn + 5, -40);
+    return { q: `Señal recibida de <b>${sv} dBm</b> y ruido de <b>${nn} dBm</b>. ¿Cuál es la SNR? (en dB)`, ans: sv - nn, unidad: "dB", tol: 0,
+      sol: `En dB las divisiones son restas: SNR = ${sv} − (${nn}) = <b>${sv - nn} dB</b>.` };
+  } },
+  { id: "nyquistc", mod: "m11", titulo: "Capacidad de Nyquist", gen(r) {
+    const B = pick(r, [3, 4, 10, 20, 100]), M = pick(r, [2, 4, 8, 16, 64]), v = 2 * B * Math.log2(M);
+    return { q: `Un canal <b>sin ruido</b> de <b>${B} kHz</b> usa <b>${M} niveles</b>. ¿Cuál es su capacidad máxima según Nyquist? (en kbit/s)`, ans: v, unidad: "kbit/s", tol: 0.01,
+      sol: `C = 2·B·log₂M = 2·${B}·${Math.log2(M)} = <b>${n(v)} kbit/s</b>. (Con ruido manda Shannon, que no depende de M.)` };
+  } },
+  { id: "baudios", mod: "m10", titulo: "De baudios a bit/s", gen(r) {
+    const M = pick(r, [4, 8, 16, 64, 256, 1024]), Rs = pick(r, [1, 2, 5, 10, 25]), v = Rs * Math.log2(M);
+    return { q: `Una señal <b>${M}-QAM</b> transmite a <b>${Rs} Mbaudios</b>. ¿Cuál es la tasa binaria? (en Mbit/s)`, ans: v, unidad: "Mbit/s", tol: 0.01,
+      sol: `Cada símbolo lleva log₂${M} = ${Math.log2(M)} bits: R = ${Rs} × ${Math.log2(M)} = <b>${v} Mbit/s</b>.` };
+  } },
+  { id: "bitsimb", mod: "m10", titulo: "Bits por símbolo", gen(r) {
+    const k = int(r, 1, 12), M = 2 ** k;
+    return { q: `¿Cuántos bits transporta cada símbolo de una modulación con <b>M = ${M}</b> puntos?`, ans: k, unidad: "bits", tol: 0,
+      sol: `k = log₂M = log₂${M} = <b>${k} bits</b>.` };
+  } },
+  { id: "paridad", mod: "m12", titulo: "Bit de paridad par", gen(r) {
+    const bits = Array.from({ length: 7 }, () => (r() < 0.5 ? 1 : 0)), unos = bits.reduce((a, b) => a + b, 0), v = unos % 2;
+    return { q: `¿Qué bit de <b>paridad par</b> se añade a <b>${bits.join("")}</b>? (0 o 1)`, ans: v, unidad: "", tol: 0,
+      sol: `Hay ${unos} unos. Para que el total sea par, el bit de paridad es <b>${v}</b>.` };
+  } },
+  { id: "tdm", mod: "m13", titulo: "Tasa de un multiplexor TDM", gen(r) {
+    const c = pick(r, [4, 8, 24, 30, 32, 64]), t = pick(r, [8, 16, 64]), v = c * t;
+    return { q: `Un multiplexor TDM combina <b>${c} canales de ${t} kbit/s</b> sin bits extra. ¿Cuál es la tasa de salida? (en kbit/s)`, ans: v, unidad: "kbit/s", tol: 0,
+      sol: `R = ${c} × ${t} = <b>${v} kbit/s</b>. (Una trama E1 real añade 2 canales de control: 32 × 64 = 2048 kbit/s.)` };
+  } },
+  { id: "eficiencia", mod: "m19", titulo: "Eficiencia por cabeceras", gen(r) {
+    const d = pick(r, [64, 128, 256, 512, 1024, 1460]), cab = 20 + 20 + 18, v = (100 * d) / (d + cab);
+    return { q: `Se envían <b>${d} bytes</b> de datos por TCP/IPv4/Ethernet (cabeceras de 20 + 20 + 18 bytes). ¿Qué eficiencia se obtiene? (en %)`, ans: v, unidad: "%", tol: 0.01,
+      sol: `η = ${d} / (${d} + ${cab}) = <b>${n(v)} %</b>. Con datos pequeños, las cabeceras pesan mucho.` };
+  } },
+  { id: "stm", mod: "m28", titulo: "Tasa de un STM-N (SDH)", gen(r) {
+    const k = pick(r, [1, 4, 16, 64]), v = 155.52 * k;
+    return { q: `¿Qué tasa tiene un <b>STM-${k}</b>? (en Mbit/s)`, ans: v, unidad: "Mbit/s", tol: 0.001,
+      sol: `STM-N = N × 155,52 Mbit/s = ${k} × 155,52 = <b>${n(v, 6)} Mbit/s</b>.` };
+  } },
+  { id: "cluster", mod: "m26", titulo: "Tamaño del clúster celular", gen(r) {
+    const i = int(r, 1, 3), j = int(r, 0, 3), v = i * i + i * j + j * j;
+    return { q: `¿Cuántas celdas tiene un clúster hexagonal con <b>i = ${i}</b> y <b>j = ${j}</b>?`, ans: v, unidad: "celdas", tol: 0,
+      sol: `N = i² + i·j + j² = ${i * i} + ${i * j} + ${j * j} = <b>${v}</b>.` };
+  } },
+  { id: "disponib", mod: "m35", titulo: "Disponibilidad en serie o en paralelo", gen(r) {
+    const a1 = pick(r, [99, 99.5, 99.9, 99.95]), a2 = pick(r, [99, 99.5, 99.9, 99.99]), par = r() < 0.5;
+    const v = 100 * (par ? 1 - (1 - a1 / 100) * (1 - a2 / 100) : (a1 / 100) * (a2 / 100));
+    return { q: `Dos equipos de <b>${n(a1, 4)} %</b> y <b>${n(a2, 4)} %</b> de disponibilidad conectados en <b>${par ? "paralelo (redundancia)" : "serie"}</b>. ¿Disponibilidad total? (en %)`, ans: v, unidad: "%", tol: 0.006, abs: true,
+      sol: par ? `A = 1 − (1 − ${a1 / 100})(1 − ${a2 / 100}) = <b>${n(v, 7)} %</b>. Basta con que funcione uno.` : `A = ${a1 / 100} × ${a2 / 100} = <b>${n(v, 6)} %</b>. Deben funcionar los dos.` };
+  } },
+  { id: "wildcard", mod: "m37", titulo: "Máscara comodín (wildcard)", tipo: "texto", gen(r) {
+    const p = int(r, 8, 30), mask = p === 0 ? 0 : (0xffffffff << (32 - p)) >>> 0, w = (~mask) >>> 0;
+    const ip = (x) => [24, 16, 8, 0].map((s) => (x >>> s) & 255).join(".");
+    return { q: `¿Qué máscara comodín usarías en OSPF o en una ACL para una red <b>/${p}</b> (máscara ${ip(mask)})? Escríbela en formato a.b.c.d`, ans: ip(w), tipo: "texto", unidad: "",
+      sol: `wildcard = 255.255.255.255 − ${ip(mask)} = <b>${ip(w)}</b>.` };
+  } },
+  { id: "ospfcost", mod: "m37", titulo: "Coste OSPF de un enlace", gen(r) {
+    const [bw, txt] = pick(r, [[0.064, "64 kbit/s"], [1.544, "1,544 Mbit/s (T1)"], [2.048, "2,048 Mbit/s (E1)"], [10, "10 Mbit/s"], [45, "45 Mbit/s"], [100, "100 Mbit/s"], [1000, "1 Gbit/s"]]);
+    const v = Math.max(1, Math.floor(100 / bw));
+    return { q: `Con el ancho de banda de referencia por defecto (100 Mbit/s), ¿qué coste OSPF tiene un enlace de <b>${txt}</b>?`, ans: v, unidad: "", tol: 0,
+      sol: `coste = 100 / ${n(bw, 4)} = ${n(100 / bw, 4)} → se trunca a entero y como mínimo 1: <b>${v}</b>.${bw >= 100 ? " Por eso conviene subir la referencia (auto-cost reference-bandwidth) en redes de 1 Gbit/s o más: si no, todo cuesta 1." : ""}` };
+  } },
 ];
 
 /** Comprueba una respuesta del estudiante. Acepta coma o punto decimal. */

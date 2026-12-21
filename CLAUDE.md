@@ -12,7 +12,7 @@ Este archivo guarda las instrucciones de la dueña del proyecto para que cualqui
 ## Estructura
 
 - La app principal es **TeleClau** (raíz del repositorio).
-- **Telecomall**, creada en paralelo por otra sesión, vive completa en `telecomall/` y se enlaza desde Inicio y Recursos. Cada una guarda su progreso por separado.
+- Desde el 2026-12-21 hay **una sola app**: Telecomall (creada en paralelo por otra sesión) está fusionada en TeleClau (`js/content/fusion.js`, `modulos-4.js`). `telecomall/` solo redirige a la raíz; no debe volver a existir una segunda copia.
 
 ## Reglas de trabajo
 
@@ -28,3 +28,4 @@ Este archivo guarda las instrucciones de la dueña del proyecto para que cualqui
 2. 2026-12-17 — «Ambas»: conservar las dos versiones (TeleClau y Telecomall) en un solo sitio, combinando lo mejor de cada una. Se añadieron a TeleClau el simulacro de examen, los 5 modos del tutor y los recursos de Telecomall, y Telecomall completa en `telecomall/`.
 3. 2026-12-17 — «Ponlo en el repositorio telecomunicacionesclau»: la versión combinada va también a la rama principal (`claude/awesome-hawking-069ps8`), que es la que publica GitHub Pages.
 4. 2026-12-17 — Un temario visual como una cuadrícula de tarjetas de colores con «DÍA N» (a partir de una imagen de ejemplo), con todos los temas de los dos temarios y fichas para consultarlos en la práctica. Pestaña «Temario».
+5. 2026-12-21 — Juntar las dos versiones en una sola app, con lo mejor de ambas «incluido lo de Cisco y routers», sin segunda copia; preguntar antes de quitar o archivar otro repositorio o página publicada (no había otro: Telecomall vivía en `telecomall/`). Mejorar los gráficos para que no parezcan hechos con IA y se vean casi en 3D. Se añadieron 5 módulos (m33–m37, entre ellos routers y switches estilo Cisco IOS), el laboratorio de router con terminal, modulación en el tiempo, disponibilidad y pantallas tipo instrumento.

@@ -1,7 +1,8 @@
-// Tarjetas del glosario: [término, definición, categoría].
+// Tarjetas del glosario: [término, definición, categoría]. Incluye los términos de Telecomall (fusion.js).
+import { GLOSARIO_TA } from "./fusion.js";
 export const CATEGORIAS = ["Fundamentos", "Digital", "RF y antenas", "Fibra y acceso", "Redes", "Móviles y satélite", "Seguridad y regulación"];
 
-export const GLOSARIO = [
+const BASE = [
   // Fundamentos
   ["Ancho de banda", "Rango de frecuencias que ocupa una señal o que deja pasar un canal (Hz).", "Fundamentos"],
   ["Longitud de onda (λ)", "Distancia que recorre la onda en un periodo: λ = c/f.", "Fundamentos"],
@@ -175,4 +176,14 @@ export const GLOSARIO = [
   ["Banda ISM", "Bandas de uso libre con límites (915 MHz, 2,4 GHz, 5,8 GHz).", "Seguridad y regulación"],
   ["ICNIRP", "Comisión que fija los límites de exposición a campos de RF.", "Seguridad y regulación"],
   ["SAR", "Tasa de absorción específica de RF en el cuerpo (W/kg).", "Seguridad y regulación"],
+  // Routers y switches (estilo Cisco IOS)
+  ["Modo EXEC privilegiado", "Modo de la CLI con indicador «#», al que se entra con enable: permite ver todo y pasar a configuración.", "Redes"],
+  ["running-config", "Configuración activa en la RAM del equipo; se pierde al reiniciar si no se copia a la startup-config.", "Redes"],
+  ["Máscara comodín (wildcard)", "255.255.255.255 menos la máscara (/24 → 0.0.0.255). La usan OSPF y las ACL.", "Redes"],
+  ["Distancia administrativa", "Confianza en el origen de una ruta: conectada 0, estática 1, OSPF 110, RIP 120. Gana la menor.", "Redes"],
+  ["Enlace troncal (trunk)", "Puerto que transporta varias VLAN etiquetadas con 802.1Q entre switches o hacia un router.", "Redes"],
+  ["Router-on-a-stick", "Enrutamiento entre VLAN con una sola interfaz física dividida en subinterfaces dot1Q.", "Redes"],
+  ["ACL", "Lista de control de acceso: reglas permit/deny que se evalúan en orden y terminan en un deny implícito.", "Seguridad y regulación"],
 ];
+
+export const GLOSARIO = [...BASE, ...GLOSARIO_TA];

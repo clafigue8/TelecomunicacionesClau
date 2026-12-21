@@ -4,7 +4,7 @@ import * as E from "../js/engine.js";
 import { rng } from "../js/dsp.js";
 import { MODULOS } from "../js/content/temario.js";
 const MOD = MODULOS;
-const BANCO = MOD.flatMap((m) => m.quiz.map((q, i) => ({ ...q, mod: m.id, key: `q:${m.id}:${i}` })));
+const BANCO = MOD.flatMap((m) => m.quiz.map((q, i) => ({ ...q, mod: m.id, key: `q:${m.id}:${i}` }))).filter((q) => !q.nodiag);
 
 function simular(thetaReal, seed) {
   const r = rng(seed), st = E.nuevoDiagnostico(0);

@@ -5,24 +5,41 @@ import { PROBLEMAS, comprobar } from "./content/problemas.js";
 import { FASES, DATOS, RECURSOS } from "./content/extras.js";
 import { LABS_A } from "./labs-a.js";
 import { LABS_B } from "./labs-b.js";
+import { LABS_C } from "./labs-c.js";
 import { h, alRedimensionar } from "./labkit.js";
 import * as E from "./engine.js";
 import { rng } from "./dsp.js";
 import { ask, getKey, setKey, errorText, MODEL } from "./claude.js";
-import { TEMAS as TA_TEMAS, FASES as TA_FASES } from "../telecomall/js/data/index.js";
 
-const LABS = [...LABS_A, ...LABS_B];
+const LABS = [...LABS_A, ...LABS_B, ...LABS_C];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const modById = (id) => MODULOS.find((m) => m.id === id);
 const labById = (id) => LABS.find((l) => l.id === id);
 const BANCO = MODULOS.flatMap((m) => m.quiz.map((q, i) => ({ ...q, mod: m.id, key: `q:${m.id}:${i}` })));
+// El diagnóstico usa solo las preguntas con dificultad calibrada (las incorporadas de Telecomall llevan nodiag).
+const BANCO_DIAG = BANCO.filter((q) => !q.nodiag);
+const N_QUIZ = 8;
 const shuffle = (a, r = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ===================== Estado ===================== */
 const KEY = "teleclau:v1";
-const BASE = { xp: 0, racha: 0, ultimoDia: null, mejorRacha: 0, minutos: 0, hechos: {}, quiz: {}, srs: {}, diag: null, labs: [], resueltos: 0, cat: "Todas", dir: "termino", tema: "auto", actividad: {}, tutor: [], examenes: [], modoTutor: "profe", dias: {}, origen: "todos" };
+const BASE = { xp: 0, racha: 0, ultimoDia: null, mejorRacha: 0, minutos: 0, hechos: {}, quiz: {}, srs: {}, diag: null, labs: [], resueltos: 0, cat: "Todas", dir: "termino", tema: "auto", actividad: {}, tutor: [], examenes: [], modoTutor: "profe", dias: {} };
 let S = load();
+migrarTelecomall();
+/* Telecomall se fusionó en TeleClau: la primera vez se suma su XP, se copia su clave de API y sus temas leídos. */
+function migrarTelecomall() {
+  if (S.migradoTA) return;
+  S.migradoTA = true;
+  try {
+    const ta = JSON.parse(localStorage.getItem("telecomall:v1") || "null");
+    if (ta && ta.xp > 0) { S.xp += ta.xp; S.migradoXP = ta.xp; }
+    const MAPA = { sistemas: "m01", senales: "m02", decibelios: "m03", ruido: "m04", capacidad: "m11", "mod-analogica": "m06", muestreo: "m08", "mod-digital": "m10", codificacion: "m12", multiplex: "m13", guiados: "m33", fibra: "m18", antenas: "m16", propagacion: "m17", espectro: "m32", osi: "m19", ethernet: "m20", ip: "m21", enrutamiento: "m22", transporte: "m23", telefonia: "m25", acceso: "m28", moviles: "m26", inalambricas: "m34", satelite: "m27", seguridad: "m31", gestion: "m35", sdn: "m30", tendencias: "m36" };
+    for (const k of Object.keys(S.dias || {})) if (k.startsWith("ta:")) { const id = MAPA[k.slice(3)]; if (id) S.dias["tc:" + id] = S.dias[k]; delete S.dias[k]; }
+    if (!localStorage.getItem("teleclau:apikey") && localStorage.getItem("telecomall:apikey")) localStorage.setItem("teleclau:apikey", localStorage.getItem("telecomall:apikey"));
+  } catch { /* sin datos previos */ }
+  save();
+}
 function load() {
   try { return { ...BASE, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { ...BASE }; }
 }
@@ -97,7 +114,7 @@ function vInicio() {
     ]),
     !S.diag ? h("div", { cls: "panel cta" }, [h("h3", { text: "Empieza por el diagnóstico" }), h("p", { cls: "intro", text: "Un test adaptativo de 10 a 18 preguntas que estima tu nivel en telecomunicaciones y te dice por qué módulos empezar." }), h("div", { cls: "row" }, [h("a", { cls: "btn", href: "#diagnostico", text: "Hacer el diagnóstico" }), h("a", { cls: "btn ghost", href: "#modulo/m01", text: "Saltar y empezar por el módulo 1" })])]) : null,
     h("div", { cls: "cards3" }, [
-      h("a", { cls: "panel big", href: sig ? "#modulo/" + sig.id : "#ruta" }, [h("span", { cls: "label", text: "Sigue la ruta" }), h("b", { text: sig ? `${sig.icono} ${sig.titulo}` : "¡Ruta completada! 🎓" }), h("small", { text: sig ? `Fase ${sig.fase} · módulo ${+sig.id.slice(1)} de ${MODULOS.length}` : "Repasa o explora los laboratorios" })]),
+      h("a", { cls: "panel big", href: sig ? "#modulo/" + sig.id : "#ruta" }, [h("span", { cls: "label", text: "Sigue la ruta" }), h("b", { text: sig ? `${sig.icono} ${sig.titulo}` : "¡Ruta completada! 🎓" }), h("small", { text: sig ? `Fase ${sig.fase} · módulo ${sig.num} de ${MODULOS.length}` : "Repasa o explora los laboratorios" })]),
       h("a", { cls: "panel big", href: "#practica" }, [h("span", { cls: "label", text: "Repaso espaciado" }), h("b", { text: due ? `${due} pendiente${due > 1 ? "s" : ""} hoy` : "Al día ✨" }), h("small", { text: "Preguntas y problemas que fallaste vuelven justo antes de olvidarlos." })]),
       h("a", { cls: "panel big", href: "#lab" }, [h("span", { cls: "label", text: "Laboratorio" }), h("b", { text: `${LABS.length} simuladores` }), h("small", { text: "Modulación, antenas, fibra, subredes, Dijkstra, TCP…" })]),
     ]),
@@ -115,8 +132,7 @@ function vInicio() {
     prog.append(h("div", { cls: "barrow" }, [h("span", { text: `F${f.n} · ${f.nombre}` }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * k) / ms.length}%` })]), h("small", { text: `${k}/${ms.length}` })]));
   }
   prog.append(actividadSemana());
-  box.append(prog,
-    h("a", { cls: "panel big", href: "telecomall/" }, [h("span", { cls: "label", text: "Otra versión incluida" }), h("b", { text: "📡 Telecomall" }), h("small", { text: "La app hermana, con su propia ruta de 29 temas, 15 laboratorios y cuestionarios. Tu progreso en cada una se guarda por separado." })]));
+  box.append(prog);
 }
 const kpi = (k, v) => h("div", { cls: "kpi" }, [h("span", { cls: "label", text: k }), h("b", { text: String(v) })]);
 const horas = (min) => (min < 60 ? min + " min" : Math.floor(min / 60) + " h " + (min % 60) + " min");
@@ -138,7 +154,7 @@ function vRuta() {
         const q = S.quiz[m.id];
         return h("a", { cls: "mod" + (S.hechos[m.id] ? " done" : ""), href: "#modulo/" + m.id }, [
           h("span", { cls: "ico", text: m.icono }),
-          h("div", {}, [h("b", { text: `${+m.id.slice(1)}. ${m.titulo}` }), h("small", { text: m.resumen })]),
+          h("div", {}, [h("b", { text: `${m.num}. ${m.titulo}` }), h("small", { text: m.resumen })]),
           h("span", { cls: "state", text: S.hechos[m.id] ? "✓" : q ? Math.round(q.best * 100) + "%" : "" }),
         ]);
       })),
@@ -159,6 +175,7 @@ function vModulo(id) {
     h("div", { cls: "panel ejemplo" }, [h("h3", { text: "Ejemplo resuelto" }), h("div", { html: m.ejemplo })]),
     h("div", { cls: "panel trap" }, [h("h3", { text: "⚠️ Error típico" }), h("p", { text: m.error })]),
     lab ? h("a", { cls: "panel labcta", href: "#lab/" + lab.id }, [h("span", { cls: "ico", text: lab.icono }), h("div", {}, [h("span", { cls: "label", text: "Laboratorio interactivo" }), h("b", { text: lab.titulo }), h("small", { text: lab.desc })]), h("span", { cls: "go", text: "→" })]) : null,
+    ...(m.labsExtra || []).map(labById).filter(Boolean).map((l2) => h("a", { cls: "panel labcta", href: "#lab/" + l2.id }, [h("span", { cls: "ico", text: l2.icono }), h("div", {}, [h("span", { cls: "label", text: "Otro laboratorio" }), h("b", { text: l2.titulo }), h("small", { text: l2.desc })]), h("span", { cls: "go", text: "→" })])),
   );
   // Problemas del módulo
   const gens = PROBLEMAS.filter((p) => p.mod === m.id);
@@ -177,15 +194,17 @@ function vModulo(id) {
 
 function quizUI(m) {
   const box = h("div", { cls: "panel quiz" }, [h("h3", { text: "Test del módulo" }), h("p", { cls: "note", text: "Responde todas y pulsa «Corregir». Con un 80 % o más el módulo queda completado. Las preguntas que falles volverán en tu repaso." })]);
+  // Si el módulo tiene más de N_QUIZ preguntas, cada intento usa una muestra distinta (de más fácil a más difícil).
+  const idx = shuffle(m.quiz.map((_, i) => i)).slice(0, N_QUIZ).sort((a, b) => m.quiz[a].d - m.quiz[b].d || a - b);
   const sel = {}, ord = m.quiz.map((q) => shuffle(q.o.map((_, k) => k)));
-  m.quiz.forEach((q, i) => {
-    box.append(h("fieldset", { cls: "q", "data-i": i }, [h("legend", { html: `${i + 1}. ${q.q} <span class="dif d${q.d}" title="Dificultad">${"●".repeat(q.d)}</span>` }),
+  idx.forEach((i, pos) => { const q = m.quiz[i];
+    box.append(h("fieldset", { cls: "q", "data-i": i }, [h("legend", { html: `${pos + 1}. ${q.q} <span class="dif d${q.d}" title="Dificultad">${"●".repeat(q.d)}</span>` }),
       ...ord[i].map((k) => h("label", { cls: "opt" }, [h("input", { type: "radio", name: m.id + "q" + i, value: k, onchange: () => (sel[i] = k) }), h("span", { text: q.o[k] })]))]));
   });
   const res = h("div", { cls: "quizres" });
   const btn = h("button", { cls: "btn", type: "button", text: "Corregir", onclick: () => {
     let ok = 0;
-    m.quiz.forEach((q, i) => {
+    idx.forEach((i) => { const q = m.quiz[i];
       const fs = box.querySelector(`fieldset[data-i="${i}"]`), bien = sel[i] === q.a;
       fs.classList.toggle("ok", bien); fs.classList.toggle("ko", !bien);
       fs.querySelectorAll("label").forEach((l) => { l.classList.toggle("right", +l.querySelector("input").value === q.a); l.querySelector("input").disabled = true; });
@@ -194,14 +213,14 @@ function quizUI(m) {
       if (!bien) S.srs[k] = E.repasar(S.srs[k], false); else if (S.srs[k]) S.srs[k] = E.repasar(S.srs[k], true);
       if (bien) ok++;
     });
-    const nota = ok / m.quiz.length, prev = S.quiz[m.id]?.best || 0;
+    const nota = ok / idx.length, prev = S.quiz[m.id]?.best || 0;
     S.quiz[m.id] = { best: Math.max(prev, nota), intentos: (S.quiz[m.id]?.intentos || 0) + 1 };
     let xp = ok * 5;
     if (nota >= 0.8 && !S.hechos[m.id]) { S.hechos[m.id] = { fecha: Date.now(), nota }; xp += 50; }
     ganar(xp);
     res.innerHTML = "";
-    res.append(h("p", { html: `<b>${ok} de ${m.quiz.length}</b> (${Math.round(nota * 100)} %). ` + (nota >= 0.8 ? "🎉 ¡Módulo completado!" : "Repasa la teoría y vuelve a intentarlo: necesitas un 80 %.") }),
-      h("button", { cls: "btn ghost", type: "button", text: "Repetir el test", onclick: () => { const n = quizUI(m); box.replaceWith(n); n.scrollIntoView({ behavior: "smooth" }); } }));
+    res.append(h("p", { html: `<b>${ok} de ${idx.length}</b> (${Math.round(nota * 100)} %). ` + (nota >= 0.8 ? "🎉 ¡Módulo completado!" : "Repasa la teoría y vuelve a intentarlo: necesitas un 80 %.") }),
+      h("button", { cls: "btn ghost", type: "button", text: m.quiz.length > N_QUIZ ? "Otro intento con preguntas nuevas" : "Repetir el test", onclick: () => { const n = quizUI(m); box.replaceWith(n); n.scrollIntoView({ behavior: "smooth" }); } }));
     btn.remove();
   } });
   box.append(btn, res);
@@ -249,7 +268,7 @@ function vDiag() {
     if (S.diag) box.append(resultadoUI(S.diag));
     return;
   }
-  if (!E.terminado(DG.st)) DG.q = DG.q || E.siguiente(DG.st, BANCO);
+  if (!E.terminado(DG.st)) DG.q = DG.q || E.siguiente(DG.st, BANCO_DIAG);
   if (E.terminado(DG.st) || !DG.q) {
     const r = E.resultado(DG.st, MODULOS);
     S.diag = { ...r, fecha: Date.now() }; DG = null; ganar(30);
@@ -290,14 +309,14 @@ function vLab(id) {
   const box = $("v-lab"); box.innerHTML = "";
   if (!id || !labById(id)) {
     box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Laboratorio" }), h("p", { cls: "intro", text: "Simuladores para experimentar con los conceptos: mueve los controles y observa. Aprender tocando fija lo que la teoría explica." })]));
-    const grupos = [["Señales y modulación", ["espectro", "db", "ruido", "am", "fm", "receptor"]], ["Comunicaciones digitales", ["muestreo", "linea", "constelacion", "shannon", "hamming", "ofdm"]], ["RF, antenas y medios", ["tlinea", "antena", "enlace", "fibra"]], ["Redes", ["encapsulado", "subred", "dijkstra", "tcp"]], ["Sistemas", ["erlang", "celular", "satelite", "dh"]]];
+    const grupos = [["Señales y modulación", ["espectro", "db", "ruido", "am", "fm", "modtiempo", "receptor"]], ["Comunicaciones digitales", ["muestreo", "linea", "constelacion", "shannon", "hamming", "ofdm"]], ["RF, antenas y medios", ["tlinea", "antena", "enlace", "fibra"]], ["Routers y redes", ["cli", "encapsulado", "subred", "dijkstra", "tcp"]], ["Sistemas", ["erlang", "celular", "satelite", "dh", "disponibilidad"]]];
     for (const [g, ids] of grupos) box.append(h("h3", { text: g }), h("div", { cls: "labgrid" }, ids.map(labById).map((l) => h("a", { cls: "labcard" + (S.labs.includes(l.id) ? " seen" : ""), href: "#lab/" + l.id }, [h("span", { cls: "ico", text: l.icono }), h("b", { text: l.titulo }), h("small", { text: l.desc })]))));
     return;
   }
-  const l = labById(id), mods = MODULOS.filter((m) => m.lab === id);
+  const l = labById(id), mods = MODULOS.filter((m) => m.lab === id || (m.labsExtra || []).includes(id));
   const cont = h("div", { cls: "panel labbox" });
   box.append(h("a", { cls: "back", href: "#lab", text: "← Laboratorio" }), h("div", { cls: "mod-head" }, [h("span", { cls: "ico big", text: l.icono }), h("div", {}, [h("h2", { text: l.titulo }), h("p", { cls: "intro", text: l.desc })])]), cont,
-    mods.length ? h("p", { cls: "note" }, ["Relacionado con: ", ...mods.flatMap((m, i) => [i ? " · " : "", h("a", { href: "#modulo/" + m.id, text: m.titulo })])]) : null);
+    mods.length ? h("p", { cls: "note" }, ["Relacionado con: ", ...mods.flatMap((m, i) => [i ? " · " : "", h("a", { href: "#modulo/" + m.id, text: m.titulo })])]) : "");
   const draw = l.montar(cont);
   requestAnimationFrame(() => draw && draw());
   if (draw) limpiar.push(alRedimensionar(cont, draw));
@@ -319,7 +338,7 @@ function vPractica() {
   if (modoP === "repaso") { repasoUI(area); return; }
   if (modoP === "modulo") {
     const ops = MODULOS.filter((m) => PROBLEMAS.some((p) => p.mod === m.id));
-    const s = h("select", { "aria-label": "Módulo", onchange: (e) => { modP = e.target.value; vPractica(); } }, [h("option", { value: "todos", text: "Elige un módulo…" }), ...ops.map((m) => h("option", { value: m.id, text: `${+m.id.slice(1)}. ${m.titulo}` }))]);
+    const s = h("select", { "aria-label": "Módulo", onchange: (e) => { modP = e.target.value; vPractica(); } }, [h("option", { value: "todos", text: "Elige un módulo…" }), ...ops.map((m) => h("option", { value: m.id, text: `${m.num}. ${m.titulo}` }))]);
     s.value = modP; area.append(h("label", { cls: "ctl" }, [h("span", { cls: "ctl-l", text: "Módulo" }), s]));
   }
   const pool = PROBLEMAS.filter((p) => modoP === "mixta" ? (Object.keys(S.hechos).length >= 3 ? S.hechos[p.mod] || Math.random() < 0.3 : true) : p.mod === modP);
@@ -390,7 +409,7 @@ function vFormulas() {
     lista.innerHTML = "";
     for (const m of MODULOS) {
       const fs = m.formulas.filter(([k, f]) => !s || (k + " " + f.replace(/<[^>]+>/g, "") + " " + m.titulo).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(s));
-      if (fs.length) lista.append(h("div", { cls: "panel" }, [h("a", { href: "#modulo/" + m.id, cls: "label", text: `${m.icono} ${+m.id.slice(1)}. ${m.titulo}` }), h("dl", { cls: "formulas" }, fs.flatMap(([k, f]) => [h("dt", { text: k }), h("dd", { cls: "f", html: f })]))]));
+      if (fs.length) lista.append(h("div", { cls: "panel" }, [h("a", { href: "#modulo/" + m.id, cls: "label", text: `${m.icono} ${m.num}. ${m.titulo}` }), h("dl", { cls: "formulas" }, fs.flatMap(([k, f]) => [h("dt", { text: k }), h("dd", { cls: "f", html: f })]))]));
     }
     if (!lista.children.length) lista.append(h("p", { cls: "note", text: "Nada coincide con tu búsqueda." }));
   };
@@ -400,18 +419,15 @@ function vFormulas() {
 }
 
 /* ===================== Temario visual (fichas de consulta) ===================== */
-// Un plan de días que junta los dos temarios por fase: primero los módulos de TeleClau y luego los temas de Telecomall.
+// Un plan de un módulo al día, en el orden de la ruta.
 const COLORES = [["#f9c9d4", "#3a1d28"], ["#bcdcf5", "#13293d"], ["#c6ebcf", "#16301e"], ["#fbd9a5", "#3b2708"], ["#9fb8d6", "#10213a"],
   ["#b98c74", "#fff"], ["#3f9e93", "#fff"], ["#5b8de0", "#fff"], ["#d9d2f3", "#241c45"], ["#f7e48a", "#3a3207"], ["#3d6f7d", "#fff"], ["#262a3a", "#fff"], ["#5fae6b", "#fff"], ["#ef8a5b", "#fff"]];
 const FICHAS = (() => {
   const out = [];
   for (const f of FASES) {
-    for (const m of MODULOS.filter((x) => x.fase === f.n)) out.push({ key: "tc:" + m.id, app: "TeleClau", fase: f.n, icono: m.icono, titulo: m.titulo, resumen: m.resumen,
+    for (const m of MODULOS.filter((x) => x.fase === f.n)) out.push({ key: "tc:" + m.id, fase: f.n, icono: m.icono, titulo: m.titulo, resumen: m.resumen,
       teoria: [["Lo esencial", m.teoria]], formulas: m.formulas.map(([n, fx]) => [fx, n]), ejemplo: m.ejemplo, error: m.error,
       lab: m.lab ? "#lab/" + m.lab : null, abrir: "#modulo/" + m.id, tutor: "#tutor/" + m.id });
-    for (const t of TA_TEMAS.filter((x) => x.fase === f.n)) out.push({ key: "ta:" + t.id, app: "Telecomall", fase: f.n, icono: t.icono, titulo: t.titulo, resumen: t.resumen,
-      teoria: t.teoria, formulas: t.formulas.map(([fx, d]) => [esc(fx), esc(d)]), ejemplo: t.ejemplo, error: t.error,
-      lab: t.lab ? "telecomall/#lab/" + t.lab : null, abrir: "telecomall/#tema/" + t.id, tutor: "#tutor", faseTA: TA_FASES[t.fase - 1]?.nombre });
   }
   return out.map((x, i) => ({ ...x, dia: i + 1, color: COLORES[i % COLORES.length] }));
 })();
@@ -423,7 +439,7 @@ function vTemario() {
   const pintar = () => {
     grid.innerHTML = "";
     const q = qTemario.toLowerCase();
-    const vis = FICHAS.filter((x) => (S.origen === "todos" || x.app === S.origen) && (!q || (x.titulo + " " + x.resumen).toLowerCase().includes(q)));
+    const vis = FICHAS.filter((x) => (!q || (x.titulo + " " + x.resumen).toLowerCase().includes(q)));
     if (!vis.length) grid.append(h("p", { cls: "note", text: `No hay temas con «${qTemario}».` }));
     for (const f of FASES) {
       const xs = vis.filter((x) => x.fase === f.n); if (!xs.length) continue;
@@ -431,16 +447,15 @@ function vTemario() {
         h("div", { cls: "tiles" }, xs.map((x) => h("a", { cls: "tile-wrap", href: "#ficha/" + x.key }, [
           h("div", { cls: "tile" + (S.dias[x.key] ? " visto" : ""), style: `background:${x.color[0]};color:${x.color[1]}` }, [
             h("span", { cls: "tile-ico", text: x.icono, "aria-hidden": "true" }), h("b", { cls: "tile-t", text: x.titulo }),
-            h("small", { cls: "tile-app", text: x.app }), S.dias[x.key] ? h("span", { cls: "tile-ok", text: "✓", title: "Estudiado" }) : null]),
+            h("small", { cls: "tile-app", text: "Módulo " + x.dia }), S.dias[x.key] ? h("span", { cls: "tile-ok", text: "✓", title: "Estudiado" }) : null]),
           h("span", { cls: "tile-dia", text: "DÍA " + x.dia })]))));
     }
   };
   const buscar = h("input", { type: "search", placeholder: "Buscar un tema: fibra, subredes, 5G, antenas…", "aria-label": "Buscar tema", value: qTemario, oninput: (e) => { qTemario = e.target.value; pintar(); } });
-  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Temario visual" }), h("p", { cls: "intro", text: `Los ${FICHAS.length} temas de TeleClau y Telecomall como un plan de un tema al día. Toca una tarjeta para abrir su ficha de consulta: lo esencial, las fórmulas, un ejemplo resuelto y el error típico.` })]),
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Temario visual" }), h("p", { cls: "intro", text: `Los ${FICHAS.length} módulos del temario como un plan de un tema al día. Toca una tarjeta para abrir su ficha de consulta: lo esencial, las fórmulas, un ejemplo resuelto y el error típico.` })]),
     h("div", { cls: "panel", style: "display:grid;gap:10px" }, [
       h("div", { cls: "barrow" }, [h("span", { text: "Días estudiados" }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * hechos) / FICHAS.length}%` })]), h("small", { text: `${hechos}/${FICHAS.length}` })]),
-      buscar,
-      h("div", { cls: "seg", role: "group", "aria-label": "Temario" }, [["todos", "Todos"], ["TeleClau", "TeleClau"], ["Telecomall", "Telecomall"]].map(([v, t]) => h("button", { type: "button", "aria-pressed": String(S.origen === v), text: t, onclick: () => { S.origen = v; save(); vTemario(); } })))]),
+      buscar]),
     grid);
   pintar();
 }
@@ -456,7 +471,7 @@ function vFicha(key) {
   box.append(
     h("div", { cls: "ficha-hero", style: `background:${x.color[0]};color:${x.color[1]}` }, [
       h("span", { cls: "tile-ico", text: x.icono, "aria-hidden": "true" }),
-      h("div", {}, [h("span", { cls: "label", style: "color:inherit;opacity:.8", text: `Día ${x.dia} · Fase ${f.n} · ${f.nombre} · ${x.app}` }), h("h2", { text: x.titulo }), h("p", { text: x.resumen })])]),
+      h("div", {}, [h("span", { cls: "label", style: "color:inherit;opacity:.8", text: `Día ${x.dia} · Fase ${f.n} · ${f.nombre}` }), h("h2", { text: x.titulo }), h("p", { text: x.resumen })])]),
     h("div", { cls: "panel lesson ficha", style: "display:grid;gap:14px" }, [
       ...x.teoria.map(([t, html]) => h("section", {}, [h("h3", { text: t }), h("div", { cls: "theory", html: /^\s*</.test(html) ? html : `<p>${html}</p>` })])),
       x.formulas.length ? h("section", {}, [h("h3", { text: "📐 Fórmulas clave" }), h("div", { cls: "fx-list" }, x.formulas.map(([fx, d]) => h("div", { cls: "fx" }, [h("code", { html: fx }), h("span", { html: d })])))]) : null,
@@ -464,7 +479,7 @@ function vFicha(key) {
       x.error ? h("div", { cls: "callout trap" }, [h("b", { text: "⚠️ Error típico" }), h("div", { html: x.error })]) : null,
       h("div", { cls: "row no-print" }, [
         h("button", { cls: "btn", type: "button", text: S.dias[x.key] ? "✓ Día estudiado" : "Marcar el día como estudiado (+10 XP)", onclick: () => { if (S.dias[x.key]) delete S.dias[x.key]; else { S.dias[x.key] = Date.now(); ganar(10); } save(); vFicha(key); } }),
-        h("a", { cls: "btn ghost", href: x.abrir, text: x.app === "TeleClau" ? "📘 Módulo completo con test" : "📘 Tema completo en Telecomall" }),
+        h("a", { cls: "btn ghost", href: x.abrir, text: "📘 Módulo completo con test" }),
         x.lab ? h("a", { cls: "btn ghost", href: x.lab, text: "🧪 Laboratorio" }) : null,
         h("a", { cls: "btn ghost", href: x.tutor, text: "💬 Preguntar al tutor" }),
         h("button", { cls: "btn ghost", type: "button", text: "🖨️ Imprimir o guardar en PDF", onclick: () => print() })])]),
@@ -552,7 +567,7 @@ function vTutor() {
   const arg = location.hash.split("/")[1]; if (arg && modById(arg)) tutorMod = arg;
   const has = !!getKey();
   const chat = h("div", { cls: "chat", "aria-live": "polite" });
-  const sel = h("select", { "aria-label": "Tema", onchange: (e) => (tutorMod = e.target.value || null) }, [h("option", { value: "", text: "Tema libre" }), ...MODULOS.map((m) => h("option", { value: m.id, text: `${+m.id.slice(1)}. ${m.titulo}` }))]);
+  const sel = h("select", { "aria-label": "Tema", onchange: (e) => (tutorMod = e.target.value || null) }, [h("option", { value: "", text: "Tema libre" }), ...MODULOS.map((m) => h("option", { value: m.id, text: `${m.num}. ${m.titulo}` }))]);
   sel.value = tutorMod || "";
   const modo = MODOS.find((x) => x[0] === S.modoTutor) || MODOS[0];
   const selModo = h("select", { "aria-label": "Modo", onchange: (e) => { S.modoTutor = e.target.value; S.tutor = []; save(); vTutor(); } }, MODOS.map(([v, t]) => h("option", { value: v, text: t })));
@@ -600,7 +615,6 @@ function md(s) {
 function vRecursos() {
   const box = $("v-recursos"); box.innerHTML = "";
   box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Recursos" }), h("p", { cls: "intro", text: "Cursos gratuitos, herramientas para practicar, normas oficiales y los libros de referencia de la carrera." })]));
-  box.append(h("a", { cls: "panel big", href: "telecomall/" }, [h("span", { cls: "label", text: "Incluida en este sitio" }), h("b", { text: "📡 Telecomall, la otra versión" }), h("small", { text: "Temas extra como par trenzado y coaxial, Wi-Fi y Bluetooth, gestión de redes y tendencias, con sus propios laboratorios." })]));
   for (const g of RECURSOS) box.append(h("div", { cls: "panel" }, [h("h3", { text: g.cat }), h("ul", { cls: "res" }, g.items.map(([t, u, d]) => h("li", {}, [u ? h("a", { href: u, target: "_blank", rel: "noopener", text: t }) : h("b", { text: t }), h("span", { text: " — " + d })])))]));
 }
 
@@ -628,6 +642,7 @@ function vAjustes() {
 aplicarTema();
 stats();
 ruta();
+if (S.migradoXP && !S.avisoTA) { S.avisoTA = true; save(); setTimeout(() => toast(`Telecomall ahora es parte de TeleClau: sumamos tus ${S.migradoXP} XP`), 600); }
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").then((reg) => {
     const urls = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((e) => e.name)];

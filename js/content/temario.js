@@ -2,6 +2,8 @@
 import { MODULOS_1 } from "./modulos-1.js";
 import { MODULOS_2 } from "./modulos-2.js";
 import { MODULOS_3 } from "./modulos-3.js";
+import { MODULOS_4 } from "./modulos-4.js";
+import { EXTRA_TA, PUNTOS } from "./fusion.js";
 
 const EXTRA = {
   m01: [{ q: "La banda 1 de UMTS/LTE usa 1920–1980 MHz de subida y 2110–2170 MHz de bajada. ¿Separación dúplex?", o: ["190 MHz", "60 MHz", "130 MHz", "250 MHz"], a: 0, d: 3, e: "2110 − 1920 = 190 MHz entre portadoras pareadas." }],
@@ -43,4 +45,15 @@ const EXTRA = {
   m32: [{ q: "Un campo eléctrico de 61 V/m equivale a una densidad de potencia de…", o: ["≈ 10 W/m²", "≈ 0,16 W/m²", "≈ 61 W/m²", "≈ 1 W/m²"], a: 0, d: 4, e: "S = E²/377 = 3721/377 ≈ 9,9 W/m²." }],
 };
 
-export const MODULOS = [...MODULOS_1, ...MODULOS_2, ...MODULOS_3].map((m) => ({ ...m, quiz: [...m.quiz, ...(EXTRA[m.id] || [])] }));
+// Resumen por puntos clave (de Telecomall) al final de la teoría de cada módulo que lo tiene.
+const puntos = (id) => (PUNTOS[id] ? `\n<details class="puntos"><summary>Resumen en puntos clave</summary>${PUNTOS[id].map(([t, p]) => `<p><b>${t}.</b> ${p}</p>`).join("")}</details>` : "");
+
+// Orden de la ruta: por fase (orden estable); num es el número que ve el estudiante.
+// Las preguntas se añaden siempre al final para no cambiar los índices guardados en el repaso.
+const BASE = [...MODULOS_1, ...MODULOS_2, ...MODULOS_3];
+const N = Object.fromEntries(MODULOS_4.map((m) => [m.id, m]));
+const orden = BASE.flatMap((m) => ({ m14: [N.m33, m], m20: [m, N.m34], m22: [m, N.m37] })[m.id] || [m]);
+orden.push(N.m35, N.m36);
+export const MODULOS = orden
+  .map((m) => ({ ...m, teoria: m.teoria + puntos(m.id), quiz: [...m.quiz, ...(EXTRA[m.id] || []), ...(EXTRA_TA[m.id] || [])] }))
+  .map((m, i) => ({ ...m, num: i + 1, labsExtra: { m05: ["modtiempo"], m06: ["modtiempo"], m10: ["modtiempo"], m22: ["cli"], m21: ["cli"] }[m.id] || [] }));
