@@ -24,9 +24,6 @@ jobs:
       - id: java
         uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - id: sdk
-        uses: android-actions/setup-android@v3
-        continue-on-error: true
       - id: clave
         name: Clave de subida (si existe)
         env:
@@ -63,7 +60,7 @@ jobs:
           tail -n 200 "$RUNNER_TEMP/compilacion.log" > "$RUNNER_TEMP/salida/compilacion.log" 2>/dev/null || echo "sin registro" > "$RUNNER_TEMP/salida/compilacion.log"
           if [ -n "$NETLAB_KEYSTORE" ]; then echo "firmado" > "$RUNNER_TEMP/salida/firma.txt"; else echo "sin firmar: falta la clave de subida" > "$RUNNER_TEMP/salida/firma.txt"; fi
           echo "${GITHUB_SHA}" > "$RUNNER_TEMP/salida/commit.txt"
-          echo "node=${{ steps.node.outcome }} java=${{ steps.java.outcome }} sdk=${{ steps.sdk.outcome }} clave=${{ steps.clave.outcome }} compilar=${{ steps.compilar.outcome }}" > "$RUNNER_TEMP/salida/pasos.txt"
+          echo "node=${{ steps.node.outcome }} java=${{ steps.java.outcome }} clave=${{ steps.clave.outcome }} compilar=${{ steps.compilar.outcome }}" > "$RUNNER_TEMP/salida/pasos.txt"
           cd "$RUNNER_TEMP/salida"
           git init -q -b android-build
           git config user.name "github-actions[bot]"

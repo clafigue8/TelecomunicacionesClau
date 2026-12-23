@@ -100,3 +100,12 @@ Las dificultades del diagnóstico están asignadas por criterio docente, no cali
 ## Marcas
 
 NetLab2.0 es un material de estudio independiente: no está afiliado, patrocinado ni aprobado por Cisco Systems. CCNA y Cisco son marcas de Cisco Systems, Inc., y aquí solo se mencionan para describir qué temas cubre el contenido.
+
+## App de Android (Google Play)
+
+La carpeta `app-android/` empaqueta NetLab2.0 con Capacitor: la app web va completa dentro del APK y funciona sin conexión (salvo el tutor, que necesita Internet).
+
+- **Compilar:** cada cambio en la rama `claude/ccna-2-0` dispara el flujo `.github/workflows/android.yml`, que deja en la rama `android-build` un APK de prueba (`NetLab2.0-prueba.apk`, se instala directo en un Android) y el paquete para Google Play (`NetLab2.0.aab`), con el registro de la compilación.
+- **Firma:** el `.aab` sale firmado solo si el repositorio tiene estos secretos de GitHub Actions: `NETLAB_KEYSTORE_BASE64` (el archivo .jks en Base64), `NETLAB_KEYSTORE_PASSWORD`, `NETLAB_KEY_ALIAS` y `NETLAB_KEY_PASSWORD`. La clave de subida nunca se guarda en el repositorio.
+- **En tu computadora:** `cd app-android && npm ci && npm run sync`, y luego abre `app-android/android` en Android Studio.
+- **Marca:** `assets/brand/` tiene el logo animado (SVG y GIF), el ícono de 512 px y el gráfico destacado de 1024 × 500 para la ficha de Google Play. `assets/brand/index.html` los muestra todos.
