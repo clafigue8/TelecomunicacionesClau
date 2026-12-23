@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marca de NetLab2.0</title>
+<style>
+  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2340; background: #f1f6ff; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; } h2 { font-size: 1.15rem; margin: 34px 0 10px; }
+  p { margin: 6px 0 14px; color: #4a5378; }
+  .grande { width: min(300px, 70vw); display: block; margin: 10px auto 4px; filter: drop-shadow(0 14px 30px rgba(110,80,200,.3)); }
+  .fila { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; }
+  .fila figure { margin: 0; text-align: center; font-size: .85rem; color: #4a5378; }
+  img { max-width: 100%; height: auto; }
+  .r { border-radius: 22%; } .c { border-radius: 50%; }
+  .tel { width: 120px; height: 120px; border-radius: 26px; background: #2a2f45; display: grid; place-items: center; }
+  .tel img { width: 72px; border-radius: 50%; }
+  button { font: inherit; padding: 8px 16px; border-radius: 999px; border: 0; background: #3d6fe0; color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Marca de NetLab2.0</h1>
+  <p>Una «N» hecha con cuatro nodos de red unidos por enlaces. Un paquete de datos la recorre de punta a punta y, al llegar, el último nodo emite señal.</p>
+
+  <h2>Logo animado</h2>
+  <img id="animado" class="grande" src="netlab-logo-animado.svg" alt="Logo animado de NetLab2.0">
+  <p style="text-align:center"><button onclick="const i=document.getElementById('animado'); i.src=''; i.src='netlab-logo-animado.svg'">Ver la animación otra vez</button></p>
+  <p>También en GIF, para redes sociales o presentaciones:</p>
+  <img src="netlab-logo-animado.gif" width="160" alt="Logo animado en GIF">
+
+  <h2>Íconos</h2>
+  <div class="fila">
+    <figure><img class="r" src="../icon/icon-192.png" width="96" alt=""><figcaption>App y web</figcaption></figure>
+    <figure><div class="tel"><img src="../../app-android/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" alt=""></div><figcaption>En un Android</figcaption></figure>
+    <figure><img src="play-icono-512.png" width="120" alt=""><figcaption>Google Play (512 × 512)</figcaption></figure>
+  </div>
+
+  <h2>Gráfico destacado de Google Play (1024 × 500)</h2>
+  <img src="play-grafico-destacado-1024x500.png" alt="Gráfico destacado">
+</main>
+</body>
+</html>

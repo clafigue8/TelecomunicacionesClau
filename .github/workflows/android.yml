@@ -23,27 +23,30 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: android-actions/setup-android@v3
-      - name: Preparar la web y Capacitor
-        working-directory: app-android
-        run: |
-          npm ci
-          node copiar-web.mjs
-          npx cap sync android
       - name: Clave de subida (si existe)
         env:
           KS_B64: ${{ secrets.NETLAB_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/subida.jks"; echo "NETLAB_KEYSTORE=$RUNNER_TEMP/subida.jks" >> "$GITHUB_ENV"; fi
-      - name: Compilar
-        working-directory: app-android/android
+      - name: Preparar y compilar
         env:
           NETLAB_KEYSTORE_PASSWORD: ${{ secrets.NETLAB_KEYSTORE_PASSWORD }}
           NETLAB_KEY_ALIAS: ${{ secrets.NETLAB_KEY_ALIAS }}
           NETLAB_KEY_PASSWORD: ${{ secrets.NETLAB_KEY_PASSWORD }}
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug bundleRelease 2>&1 | tee "$RUNNER_TEMP/compilacion.log"
-          exit ${PIPESTATUS[0]}
+          set -o pipefail
+          LOG="$RUNNER_TEMP/compilacion.log"
+          {
+            set -e
+            echo "== node $(node -v), java: $(java -version 2>&1 | head -1), ANDROID_HOME=$ANDROID_HOME"
+            cd app-android
+            npm ci
+            node copiar-web.mjs
+            npx cap sync android
+            cd android
+            chmod +x gradlew
+            ./gradlew --no-daemon --stacktrace assembleDebug bundleRelease
+          } 2>&1 | tee "$LOG"
       - name: Guardar en la rama android-build
         if: always()
         run: |
