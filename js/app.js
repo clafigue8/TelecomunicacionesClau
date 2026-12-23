@@ -92,8 +92,8 @@ const VISTAS = ["inicio", "temario", "ficha", "ruta", "modulo", "diagnostico", "
 let limpiar = [];
 function ruta() {
   limpiar.forEach((f) => f()); limpiar = [];
-  const [v, arg] = (location.hash.slice(1) || "inicio").split("/");
-  const vista = VISTAS.includes(v) ? v : "inicio";
+  const [v, arg] = (location.hash.slice(1) || "temario").split("/");
+  const vista = VISTAS.includes(v) ? v : "temario";
   document.querySelectorAll("section.view").forEach((s) => (s.hidden = s.id !== "v-" + vista));
   document.querySelectorAll("#tabs a").forEach((a) => { const t = a.getAttribute("href").slice(1); t === (vista === "modulo" ? "ruta" : vista === "ficha" ? "temario" : vista) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   ({ inicio: vInicio, temario: vTemario, ficha: () => vFicha(arg), ruta: vRuta, modulo: () => vModulo(arg), diagnostico: vDiag, lab: () => vLab(arg), practica: vPractica, examen: () => vExamen(arg), tarjetas: vTarjetas, formulas: vFormulas, tutor: vTutor, recursos: vRecursos, ajustes: vAjustes })[vista]();
@@ -312,7 +312,7 @@ function vLab(id) {
   const box = $("v-lab"); box.innerHTML = "";
   if (!id || !labById(id)) {
     box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Laboratorio" }), h("p", { cls: "intro", text: "Simuladores para experimentar con los conceptos: mueve los controles y observa. Aprender tocando fija lo que la teoría explica." })]));
-    const grupos = [["Señales y modulación", ["espectro", "db", "ruido", "am", "fm", "modtiempo", "receptor"]], ["Comunicaciones digitales", ["muestreo", "linea", "constelacion", "shannon", "hamming", "ofdm"]], ["RF, antenas y medios", ["tlinea", "antena", "enlace", "fibra"]], ["Routers y redes", ["cli", "encapsulado", "subred", "dijkstra", "tcp"]], ["Sistemas", ["erlang", "celular", "satelite", "dh", "disponibilidad"]]];
+    const grupos = [["Señales y modulación", ["espectro", "db", "ruido", "am", "fm", "modtiempo", "receptor"]], ["Comunicaciones digitales", ["muestreo", "linea", "constelacion", "shannon", "hamming", "ofdm"]], ["RF, antenas y medios", ["tlinea", "antena", "enlace", "fibra"]], ["Routers, switches y redes", ["cli", "switch", "encapsulado", "subred", "dijkstra", "tcp"]], ["Sistemas", ["erlang", "celular", "satelite", "dh", "disponibilidad"]]];
     for (const [g, ids] of grupos) box.append(h("h3", { text: g }), h("div", { cls: "labgrid" }, ids.map(labById).map((l) => h("a", { cls: "labcard" + (S.labs.includes(l.id) ? " seen" : ""), href: "#lab/" + l.id }, [h("span", { cls: "ico", text: l.icono }), h("b", { text: l.titulo }), h("small", { text: l.desc })]))));
     return;
   }
@@ -422,7 +422,7 @@ function vFormulas() {
 }
 
 /* ===================== Temario visual (fichas de consulta) ===================== */
-// Un plan de un módulo al día, en el orden de la ruta.
+// El temario completo en tarjetas, en el orden de la ruta. Cada tema se estudia a su ritmo.
 const COLORES = [["#f9c9d4", "#3a1d28"], ["#bcdcf5", "#13293d"], ["#c6ebcf", "#16301e"], ["#fbd9a5", "#3b2708"], ["#9fb8d6", "#10213a"],
   ["#b98c74", "#fff"], ["#3f9e93", "#fff"], ["#5b8de0", "#fff"], ["#d9d2f3", "#241c45"], ["#f7e48a", "#3a3207"], ["#3d6f7d", "#fff"], ["#262a3a", "#fff"], ["#5fae6b", "#fff"], ["#ef8a5b", "#fff"]];
 const FICHAS = (() => {
@@ -432,7 +432,7 @@ const FICHAS = (() => {
       teoria: [["Lo esencial", m.teoria]], formulas: m.formulas.map(([n, fx]) => [fx, n]), ejemplo: m.ejemplo, error: m.error,
       lab: m.lab ? "#lab/" + m.lab : null, abrir: "#modulo/" + m.id, tutor: "#tutor/" + m.id });
   }
-  return out.map((x, i) => ({ ...x, dia: i + 1, color: COLORES[i % COLORES.length] }));
+  return out.map((x, i) => ({ ...x, num: i + 1, color: COLORES[i % COLORES.length] }));
 })();
 let qTemario = "";
 function vTemario() {
@@ -450,14 +450,20 @@ function vTemario() {
         h("div", { cls: "tiles" }, xs.map((x) => h("a", { cls: "tile-wrap", href: "#ficha/" + x.key }, [
           h("div", { cls: "tile" + (S.dias[x.key] ? " visto" : ""), style: `background:${x.color[0]};color:${x.color[1]}` }, [
             h("span", { cls: "tile-ico", text: x.icono, "aria-hidden": "true" }), h("b", { cls: "tile-t", text: x.titulo }),
-            h("small", { cls: "tile-app", text: "Módulo " + x.dia }), S.dias[x.key] ? h("span", { cls: "tile-ok", text: "✓", title: "Estudiado" }) : null]),
-          h("span", { cls: "tile-dia", text: "DÍA " + x.dia })]))));
+            h("small", { cls: "tile-app", text: "Tema " + x.num }), S.dias[x.key] ? h("span", { cls: "tile-ok", text: "✓", title: "Estudiado" }) : null])]))));
     }
   };
   const buscar = h("input", { type: "search", placeholder: "Buscar un tema: fibra, subredes, 5G, antenas…", "aria-label": "Buscar tema", value: qTemario, oninput: (e) => { qTemario = e.target.value; pintar(); } });
-  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Temario visual" }), h("p", { cls: "intro", text: `Los ${FICHAS.length} módulos del temario como un plan de un tema al día. Toca una tarjeta para abrir su ficha de consulta: lo esencial, las fórmulas, un ejemplo resuelto y el error típico.` })]),
+  const sigTema = FICHAS.find((x) => !S.dias[x.key]);
+  box.append(h("div", { cls: "portada" }, [
+      h("div", {}, [h("span", { cls: "label", text: "Temario" }), h("h2", { text: "Aprende redes paso a paso" }),
+        h("p", { cls: "intro", text: `${FICHAS.length} temas en ${FASES.length} fases, desde las señales hasta las redes empresariales. Ve a tu ritmo: cada tema tiene su lectura con preguntas para pensar, un laboratorio para practicar y un test.` })]),
+      h("div", { cls: "row" }, [
+        sigTema ? h("a", { cls: "btn", href: "#ficha/" + sigTema.key, text: (hechos ? "▶ Seguir con: " : "▶ Empezar por: ") + sigTema.titulo }) : h("span", { cls: "tag-ok", text: "🏆 Estudiaste todo el temario" }),
+        h("a", { cls: "btn ghost", href: "#lab/switch", text: "🔀 Laboratorio de switches" }),
+        h("a", { cls: "btn ghost", href: "#lab/cli", text: "🖧 Laboratorio de routers" })])]),
     h("div", { cls: "panel", style: "display:grid;gap:10px" }, [
-      h("div", { cls: "barrow" }, [h("span", { text: "Días estudiados" }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * hechos) / FICHAS.length}%` })]), h("small", { text: `${hechos}/${FICHAS.length}` })]),
+      h("div", { cls: "barrow" }, [h("span", { text: "Temas estudiados" }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * hechos) / FICHAS.length}%` })]), h("small", { text: `${hechos}/${FICHAS.length}` })]),
       buscar]),
     grid);
   pintar();
@@ -468,20 +474,20 @@ function vFicha(key) {
   if (i < 0) { location.hash = "#temario"; return; }
   const x = FICHAS[i], ant = FICHAS[i - 1], sig = FICHAS[i + 1], f = FASES[x.fase - 1];
   const nav = h("div", { cls: "row ficha-nav" }, [
-    ant ? h("a", { cls: "btn ghost", href: "#ficha/" + ant.key, text: "← Día " + ant.dia }) : null,
+    ant ? h("a", { cls: "btn ghost", href: "#ficha/" + ant.key, text: "← Anterior" }) : null,
     h("a", { cls: "btn ghost", href: "#temario", text: "Todas las tarjetas" }),
-    sig ? h("a", { cls: "btn ghost", href: "#ficha/" + sig.key, text: "Día " + sig.dia + " →" }) : null]);
+    sig ? h("a", { cls: "btn ghost", href: "#ficha/" + sig.key, text: "Siguiente →" }) : null]);
   box.append(
     h("div", { cls: "ficha-hero", style: `background:${x.color[0]};color:${x.color[1]}` }, [
       h("span", { cls: "tile-ico", text: x.icono, "aria-hidden": "true" }),
-      h("div", {}, [h("span", { cls: "label", style: "color:inherit;opacity:.8", text: `Día ${x.dia} · Fase ${f.n} · ${f.nombre}` }), h("h2", { text: x.titulo }), h("p", { text: x.resumen })])]),
+      h("div", {}, [h("span", { cls: "label", style: "color:inherit;opacity:.8", text: `Tema ${x.num} · Fase ${f.n} · ${f.nombre}` }), h("h2", { text: x.titulo }), h("p", { text: x.resumen })])]),
     h("div", { cls: "panel lesson ficha", style: "display:grid;gap:14px" }, [
       ...x.teoria.map(([t, html]) => h("section", {}, [h("h3", { text: t }), h("div", { cls: "theory", html: /^\s*</.test(html) ? html : `<p>${html}</p>` })])),
       x.formulas.length ? h("section", {}, [h("h3", { text: "📐 Fórmulas clave" }), h("div", { cls: "fx-list" }, x.formulas.map(([fx, d]) => h("div", { cls: "fx" }, [h("code", { html: fx }), h("span", { html: d })])))]) : null,
       x.ejemplo ? h("div", { cls: "callout ejemplo" }, [h("b", { text: "✏️ Ejemplo resuelto" }), h("div", { html: x.ejemplo })]) : null,
       x.error ? h("div", { cls: "callout trap" }, [h("b", { text: "⚠️ Error típico" }), h("div", { html: x.error })]) : null,
       h("div", { cls: "row no-print" }, [
-        h("button", { cls: "btn", type: "button", text: S.dias[x.key] ? "✓ Día estudiado" : "Marcar el día como estudiado (+10 XP)", onclick: () => { if (S.dias[x.key]) delete S.dias[x.key]; else { S.dias[x.key] = Date.now(); ganar(10); } save(); vFicha(key); } }),
+        h("button", { cls: "btn", type: "button", text: S.dias[x.key] ? "✓ Tema estudiado" : "Marcar el tema como estudiado (+10 XP)", onclick: () => { if (S.dias[x.key]) delete S.dias[x.key]; else { S.dias[x.key] = Date.now(); ganar(10); } save(); vFicha(key); } }),
         h("a", { cls: "btn ghost", href: x.abrir, text: "📘 Módulo completo con test" }),
         x.lab ? h("a", { cls: "btn ghost", href: x.lab, text: "🧪 Laboratorio" }) : null,
         h("a", { cls: "btn ghost", href: x.tutor, text: "💬 Preguntar al tutor" }),

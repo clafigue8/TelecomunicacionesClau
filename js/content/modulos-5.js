@@ -51,7 +51,7 @@ SW1(config-if)# duplex auto</pre>`,
   {
     id: "m39", fase: 7, icono: "🔀", titulo: "VLAN, troncales, EtherChannel y puertos de borde",
     resumen: "VLAN y 802.1Q, VLAN nativa, SVI y puertos de capa 3, LACP, PoE, VLAN de voz y cómo conectar AP, teléfonos e IoT.",
-    lab: "cli",
+    lab: "switch",
     teoria: `
 <p>Una <b>VLAN</b> divide un switch en varias redes lógicas: cada VLAN es un <b>dominio de difusión</b> (<i>broadcast domain</i>) y una subred IP distinta. Para pasar de una VLAN a otra hace falta enrutar.</p>
 <p><b>Puertos de acceso y troncales.</b> Un puerto de <b>acceso</b> (<i>access</i>) pertenece a una sola VLAN y no etiqueta. Un puerto <b>troncal</b> (<i>trunk</i>) lleva varias VLAN y marca cada trama con una <b>etiqueta 802.1Q</b> de 4 bytes, cuyo VLAN ID tiene 12 bits (1–4094 útiles).</p>
@@ -101,7 +101,7 @@ SW1(config-if)# spanning-tree portfast</pre>
   {
     id: "m40", fase: 7, icono: "🌳", titulo: "Spanning Tree: Rapid PVST+",
     resumen: "Cómo se elige el root bridge, roles y estados de los puertos, costes, PortFast y las protecciones BPDU guard, root guard y loop guard.",
-    lab: "disponibilidad",
+    lab: "switch",
     teoria: `
 <p>Los enlaces redundantes entre switches evitan que una sola falla corte la red, pero crean <b>bucles</b>: una difusión daría vueltas para siempre (<i>broadcast storm</i>) y las tablas MAC se volverían locas. <b>Spanning Tree</b> bloquea los enlaces sobrantes y los activa si falla el principal. <b>Rapid PVST+</b> es la versión de Cisco de RSTP (IEEE 802.1w) con un árbol por cada VLAN, y converge en segundos.</p>
 <p><b>1. Elección del puente raíz</b> (<i>root bridge</i>). Gana el menor <b>Bridge ID</b> = prioridad + MAC. La prioridad vale 32768 por defecto, va en múltiplos de 4096 y se le suma el número de VLAN (<i>extended system ID</i>): en la VLAN 10 queda 32778. Si empatan, gana la MAC más baja, que suele ser el switch más viejo: por eso se fija la raíz a mano.</p>

@@ -7,10 +7,10 @@ Aplicación web interactiva para aprender **redes y telecomunicaciones**: de las
 | Sección | Qué hace |
 |---|---|
 | **Inicio** | Saludo, dato curioso del día, siguiente módulo, repasos pendientes, problema del día y progreso por fase con la actividad de las últimas dos semanas. |
-| **Temario** | Los 48 módulos como tarjetas de colores en 3D, una por día (DÍA 1 a DÍA 48), agrupadas por fase y con buscador. Cada tarjeta abre una ficha de consulta: lo esencial, fórmulas, ejemplo resuelto y error típico, con enlaces al módulo, al laboratorio y al tutor. Se puede marcar el día como estudiado e imprimir o guardar en PDF. |
-| **Ruta** | 48 módulos en 7 fases. Cada uno trae teoría, un resumen en puntos clave, fórmulas, un ejemplo resuelto, el error típico, laboratorios relacionados, problemas y un test de 8 preguntas que cambia en cada intento. Con un 80 % el módulo queda completado. |
+| **Temario (portada)** | Es lo primero que se ve: los 48 temas como tarjetas de colores en 3D, numerados (Tema 1 a Tema 48), agrupados por fase y con buscador, sin plan por días: cada tema se estudia a su ritmo. Arriba hay un botón para seguir con el siguiente tema y accesos directos a los laboratorios. Cada tarjeta abre una ficha de consulta con enlaces al módulo, al laboratorio y al tutor. |
+| **Ruta** | 48 módulos en 7 fases. Los 11 temas de redes empresariales (fase 7) traen además una lectura «A fondo» larga, con preguntas «Piensa» que se abren para ver la respuesta, prácticas en el laboratorio y un resumen «Para recordar». Cada módulo trae teoría, un resumen en puntos clave, fórmulas, un ejemplo resuelto, el error típico, laboratorios relacionados, problemas y un test de 8 preguntas que cambia en cada intento. Con un 80 % el módulo queda completado. |
 | **Diagnóstico** | Test adaptativo de 10 a 18 preguntas (modelo de respuesta al ítem de 3 parámetros) que estima tu nivel: básico, intermedio, avanzado o experto, y te dice qué módulos repasar. |
-| **Laboratorio** | 27 simuladores con pantallas tipo instrumento (fondo de osciloscopio, trazos con brillo, barras y esferas con volumen): **router estilo Cisco IOS** (dos routers y dos PC en una terminal, con rutas estáticas, OSPF, ping y 9 misiones), modulación en el tiempo (AM, FM, PM, ASK, FSK, BPSK, QPSK), disponibilidad en serie y en paralelo, síntesis de Fourier, decibelios, ruido en cascada (Friis), AM, FM con Bessel, superheterodino, muestreo y aliasing, codificación de línea y diagrama de ojo, constelaciones con ruido, Shannon y BER, Hamming y CRC, OFDM, carta de Smith, arreglos de antenas, presupuesto de radioenlace con Fresnel, presupuesto óptico/GPON, encapsulado, subredes y VLSM, Dijkstra paso a paso, congestión TCP, Erlang B, reuso celular, órbitas satelitales y Diffie-Hellman con SHA-256. |
+| **Laboratorio** | 28 simuladores con pantallas tipo instrumento (fondo de osciloscopio, trazos con brillo, barras y esferas con volumen): **router estilo Cisco IOS** (dos routers y dos PC en una terminal, con rutas estáticas, OSPF, ping y 9 misiones), **switches y VLAN estilo Cisco IOS** (dos switches, un router y cuatro PC con topología dibujada: VLAN, troncales 802.1Q, DTP, Spanning Tree rápido, EtherChannel LACP/PAgP, PortFast, BPDU Guard, port security con portátil intruso, router-on-a-stick, ACL, NAT/PAT hacia Internet y 12 misiones), modulación en el tiempo (AM, FM, PM, ASK, FSK, BPSK, QPSK), disponibilidad en serie y en paralelo, síntesis de Fourier, decibelios, ruido en cascada (Friis), AM, FM con Bessel, superheterodino, muestreo y aliasing, codificación de línea y diagrama de ojo, constelaciones con ruido, Shannon y BER, Hamming y CRC, OFDM, carta de Smith, arreglos de antenas, presupuesto de radioenlace con Fresnel, presupuesto óptico/GPON, encapsulado, subredes y VLSM, Dijkstra paso a paso, congestión TCP, Erlang B, reuso celular, órbitas satelitales y Diffie-Hellman con SHA-256. |
 | **Práctica** | 68 generadores de problemas numéricos con datos nuevos cada vez y solución paso a paso. Repaso espaciado: lo que fallas vuelve a los 1, 2, 4, 8, 16 y 35 días. |
 | **Examen** | Simulacro de 20 preguntas sin ayudas: de redes por dominios (con el peso de cada dominio en los temas del examen CCNA 200-301 v2.0: 25, 25, 20, 20 y 10 %), de todo el temario o de una sola fase. Nota sobre 10, desglose por fase o por dominio, revisión de errores e historial. Lo fallado pasa al repaso. |
 | **Tarjetas** | 259 términos del glosario con sistema Leitner, en los dos sentidos (término → definición y al revés), filtrables por categoría. |
@@ -69,8 +69,9 @@ js/app.js                interfaz: rutas, vistas, progreso, XP, repaso y tutor
 js/engine.js             diagnóstico adaptativo, repaso espaciado y racha (lógica pura)
 js/dsp.js                matemáticas de telecom: FFT, Bessel, Q, Erlang B, Friis, Hamming, CRC, subredes…
 js/labkit.js             controles y gráficos en canvas para los laboratorios
-js/labs-a.js, labs-b.js, labs-c.js  los 27 laboratorios
+js/labs-a.js, labs-b.js, labs-c.js  los 28 laboratorios
 js/cli.js                simulador de routers estilo Cisco IOS (lógica pura)
+js/switchlab.js          simulador de switches, VLAN, STP, ACL y NAT estilo Cisco IOS (lógica pura)
 js/claude.js             conexión con la API de Claude
 js/content/              temario (módulos, preguntas avanzadas), problemas, glosario, datos y recursos
                          (fusion.js trae lo que aportó Telecomall)
@@ -91,7 +92,7 @@ Para añadir contenido no hace falta compilar nada:
 npm test
 ```
 
-Comprueban la integridad del temario (respuestas válidas, laboratorios existentes, HTML equilibrado), que cada generador de problemas acepte su propia respuesta en 60 variantes, los cálculos numéricos (Erlang B, Friis, Bessel, Hamming, CRC, subredes, FFT…) el diagnóstico con estudiantes simulados (acierta el nivel exacto en ~86 % de los casos y nunca se desvía más de uno), y el simulador de routers (las 9 misiones resueltas con comandos, adyacencias OSPF, abreviaturas y errores).
+Comprueban la integridad del temario (respuestas válidas, laboratorios existentes, HTML equilibrado), que cada generador de problemas acepte su propia respuesta en 60 variantes, los cálculos numéricos (Erlang B, Friis, Bessel, Hamming, CRC, subredes, FFT…) el diagnóstico con estudiantes simulados (acierta el nivel exacto en ~86 % de los casos y nunca se desvía más de uno), el simulador de routers (las 9 misiones resueltas con comandos, adyacencias OSPF, abreviaturas y errores) y el de switches (las 12 misiones, guardado y recarga, err-disabled y pings bloqueados por ACL).
 
 Las dificultades del diagnóstico están asignadas por criterio docente, no calibradas con datos reales: el resultado orienta, no certifica.
 

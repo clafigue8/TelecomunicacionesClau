@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Aplicación interactiva para aprender telecomunicaciones (sitio estático).",
   "scripts": {
-    "test": "node tests/contenido.test.mjs && node tests/dsp.test.mjs && node tests/motor.test.mjs && node tests/cli.test.mjs",
+    "test": "node tests/contenido.test.mjs && node tests/dsp.test.mjs && node tests/motor.test.mjs && node tests/cli.test.mjs && node tests/switch.test.mjs",
     "serve": "python3 -m http.server 8000"
   }
 }

@@ -5,7 +5,7 @@ export const MODULOS_6 = [
   {
     id: "m44", fase: 7, icono: "🏷️", titulo: "DHCPv4, DNS y NAT/PAT",
     resumen: "DHCP como servidor, cliente y relay en IOS; registros DNS A, AAAA, CNAME, MX, NS y PTR; NAT estática, dinámica y PAT.",
-    lab: "subred",
+    lab: "switch",
     teoria: `
 <p><b>DHCPv4</b> entrega a cada host su IP, máscara, puerta de enlace y DNS. El intercambio se llama <b>DORA</b>: <i>Discover</i> (el cliente pregunta por difusión), <i>Offer</i>, <i>Request</i> y <i>Ack</i>. El servidor escucha en UDP 67 y el cliente en UDP 68.</p>
 <pre>R1(config)# ip dhcp excluded-address 192.168.10.1 192.168.10.10
@@ -58,7 +58,7 @@ SW1(config-if)# ip helper-address 10.0.0.5</pre>
   {
     id: "m45", fase: 7, icono: "🔐", titulo: "ACL, AAA y acceso seguro (SSH, SCP, SFTP)",
     resumen: "ACL estándar y extendidas, numeradas y con nombre; usuarios locales, AAA con TACACS+ y RADIUS; SSH y copias seguras con SCP y SFTP.",
-    lab: "dh",
+    lab: "switch",
     teoria: `
 <p>Una <b>ACL</b> (<i>access control list</i>) es una lista ordenada de reglas <code>permit</code> y <code>deny</code>. El router la lee de arriba abajo, aplica la <b>primera</b> que coincide y deja de leer. Al final siempre hay un <b>deny any implícito</b>: lo que no coincide con nada se descarta.</p>
 <table class="t"><tr><th>Tipo</th><th>Mira</th><th>Números</th><th>Dónde se pone</th></tr>
@@ -110,7 +110,7 @@ R1(config-line)# transport input ssh</pre>
   {
     id: "m46", fase: 7, icono: "🛡️", titulo: "VPN IPsec y seguridad de capa 2",
     resumen: "VPN de sitio a sitio y de acceso remoto, ESP y AH, modo túnel y transporte; port security, DHCP snooping, DAI, storm control y RA guard.",
-    lab: "dh",
+    lab: "switch",
     teoria: `
 <p>Una <b>VPN</b> crea un túnel cifrado sobre Internet. Hay dos usos: <b>de sitio a sitio</b> (<i>site-to-site</i>), que une dos oficinas entre routers o firewalls sin que los usuarios hagan nada, y de <b>acceso remoto</b> (<i>remote access</i>), donde cada usuario se conecta con un cliente VPN (IPsec o TLS) desde su casa.</p>
 <p><b>IPsec</b> es un conjunto de protocolos:</p>
