@@ -6,6 +6,7 @@ export const FASES = [
   { n: 4, nombre: "Medios de transmisión y RF", desc: "Líneas, microondas, antenas, propagación y fibra óptica." },
   { n: 5, nombre: "Redes de datos", desc: "Capas, Ethernet, IP, enrutamiento, TCP y servicios." },
   { n: 6, nombre: "Sistemas y servicios", desc: "Telefonía, móviles, satélites, acceso, TV, IoT, seguridad y regulación." },
+  { n: 7, nombre: "Redes empresariales", desc: "Switching, Spanning Tree, IPv6, OSPF, servicios, seguridad, Wi-Fi empresarial e IA. Cubre los temas del examen CCNA 200-301 v2.0." },
 ];
 
 export const DATOS = [

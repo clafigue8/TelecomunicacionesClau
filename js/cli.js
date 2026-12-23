@@ -293,7 +293,7 @@ function show(n, d, t, linea) {
   if (!t.length) return "% Incomplete command.";
   if (es(t[0], "running-config", 2)) return x.modo === "user" ? "% Necesitas el modo privilegiado (enable)." : runningConfig(x);
   if (es(t[0], "startup-config", 2)) return x.startup || "startup-config is not present";
-  if (es(t[0], "version", 2)) return "Simulador TeleClau de router con sintaxis estilo IOS · 3 interfaces (2 Gigabit Ethernet, 1 serie)";
+  if (es(t[0], "version", 2)) return "Simulador NetLab2.0 de router con sintaxis estilo IOS · 3 interfaces (2 Gigabit Ethernet, 1 serie)";
   if (es(t[0], "ip")) {
     if (es(t[1], "interface", 3) && es(t[2], "brief", 2)) return brief(n, d);
     if (es(t[1], "route", 2)) return showRoute(n, d);

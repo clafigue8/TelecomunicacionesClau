@@ -30,7 +30,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);background-image:var(--blobs);background-attachment:fixed;color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6}
+body{margin:0;background:var(--bg);background-image:var(--blobs);background-attachment:fixed;color:var(--ink);font-family:var(--body);font-size:1rem;line-height:1.65;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 .wrap{max-width:960px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
 h1{font-size:clamp(2rem,6vw,2.9rem);font-weight:700;letter-spacing:-.01em}
@@ -53,6 +53,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 header{padding-block:max(24px,env(safe-area-inset-top,0px)) 14px}
 .brand{text-decoration:none;background:var(--title);-webkit-background-clip:text;background-clip:text;color:transparent}
 .brand span{font-weight:500}
+.brand small{font-size:.5em;font-weight:700;margin-left:.15em;vertical-align:super}
 .tag{color:var(--muted);margin-top:4px}
 .top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
 .stats{display:flex;gap:18px}
@@ -370,3 +371,34 @@ details.puntos[open] summary{margin-bottom:8px}
 /* Bloques de comandos y código: nunca ensanchan la página */
 .panel pre:not(.term-out):not(.pista),.callout pre{max-width:100%;overflow-x:auto;background:#0a0e16;color:#c9ffe0;border-radius:12px;padding:10px 12px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;box-shadow:inset 0 2px 8px rgba(0,0,0,.4)}
 .lesson,.panel,.callout,.ficha section,.callout > *,.ficha > *{min-width:0}
+
+/* Lectura cómoda (2026-12-23): letra más grande y ajustable en Ajustes, líneas más cortas y aireadas,
+   código y tablas legibles en el teléfono. La raíz cambia con data-letra (s 16 px, m 17 px, l 19 px). */
+html{font-size:100%}
+html[data-letra="m"]{font-size:106.25%}
+html[data-letra="l"]{font-size:118.75%}
+.lesson{gap:14px;font-size:1.03rem;line-height:1.75;letter-spacing:.003em}
+.lesson p,.lesson ul,.lesson li,.ejemplo p,.theory p,.exp,.intro{max-width:68ch;text-wrap:pretty;hyphens:auto;-webkit-hyphens:auto}
+.lesson li{padding-left:.15em}
+.lesson li::marker{color:var(--accent)}
+.lesson b,.theory b{font-weight:800;color:var(--ink)}
+.lesson code,.theory code,.ejemplo code,.q code,.opt-btn code,.exp code,.callout code{font-family:var(--mono);font-size:.86em;background:var(--accent-soft);color:var(--ink);padding:.08em .38em;border-radius:6px;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.lesson pre code,.panel pre code{background:none;padding:0;color:inherit}
+.panel pre:not(.term-out):not(.pista),.callout pre{font-size:.8rem;line-height:1.6;padding:12px 14px;margin:2px 0;tab-size:2}
+.lesson .t,.theory .t{font-size:.94rem;line-height:1.5;border:1px solid var(--line);border-radius:12px;background:var(--solid)}
+.lesson .t th,.lesson .t td,.theory .t th,.theory .t td{padding:9px 11px}
+.lesson .t th,.theory .t th{font-size:.76rem;background:var(--accent-soft);color:var(--ink)}
+.lesson .t tr:nth-child(even) td,.theory .t tr:nth-child(even) td{background:color-mix(in srgb,var(--accent-soft) 35%,transparent)}
+.lesson .t tr:last-child td,.theory .t tr:last-child td{border-bottom:0}
+.lesson .t td:first-child{font-weight:700;white-space:nowrap}
+.opt-btn{line-height:1.45;font-size:1rem}
+.q p,.exp{line-height:1.6}
+.mod-head h2{font-size:clamp(1.35rem,5vw,1.7rem)}
+.note.aviso{border-left:4px solid var(--c2);padding:6px 10px;background:var(--surface);border-radius:0 10px 10px 0;font-size:.82rem;line-height:1.5;max-width:68ch}
+@media (max-width:620px){
+  .lesson{font-size:1.02rem;line-height:1.72}
+  .lesson .t td:first-child{white-space:normal}
+  .panel pre:not(.term-out):not(.pista),.callout pre{font-size:.76rem;margin-inline:-4px}
+  .tabs a{padding:8px 13px}
+  h2{font-size:1.4rem}
+}

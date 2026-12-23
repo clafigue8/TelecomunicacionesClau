@@ -1,7 +1,7 @@
 {
-  "name": "TeleClau · Aprende telecomunicaciones",
-  "short_name": "TeleClau",
-  "description": "Telecomunicaciones interactivas: módulos, simuladores, problemas y repaso espaciado.",
+  "name": "NetLab2.0 · Aprende redes y telecomunicaciones",
+  "short_name": "NetLab2.0",
+  "description": "Aprende redes y telecomunicaciones: módulos, laboratorio de routers, simuladores, problemas y repaso espaciado.",
   "start_url": "./#inicio",
   "scope": "./",
   "display": "standalone",

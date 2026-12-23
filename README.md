@@ -1,23 +1,23 @@
-# TeleClau · Aprende telecomunicaciones
+# NetLab2.0 · Aprende redes y telecomunicaciones
 
-Aplicación web interactiva para aprender **telecomunicaciones de principio a fin**: de las señales y el ruido a 5G, la fibra, las redes IP, los satélites, la seguridad y la regulación. Es un sitio estático (HTML, CSS y JavaScript sin compilar), funciona en el celular, se puede instalar como app y abre sin conexión.
+Aplicación web interactiva para aprender **redes y telecomunicaciones**: de las señales y el ruido a la fibra, 5G y los satélites, y de las redes IP a las redes empresariales (switching, Spanning Tree, IPv6, OSPF, seguridad, Wi-Fi empresarial, automatización e IA). La fase de redes empresariales cubre los temas del examen CCNA 200-301 v2.0, que se aplica desde el 3 de febrero de 2027. Antes se llamaba TeleClau. Es un sitio estático (HTML, CSS y JavaScript sin compilar), funciona en el celular, se puede instalar como app y abre sin conexión.
 
 ## Qué incluye
 
 | Sección | Qué hace |
 |---|---|
 | **Inicio** | Saludo, dato curioso del día, siguiente módulo, repasos pendientes, problema del día y progreso por fase con la actividad de las últimas dos semanas. |
-| **Temario** | Los 37 módulos como tarjetas de colores en 3D, una por día (DÍA 1 a DÍA 37), agrupadas por fase y con buscador. Cada tarjeta abre una ficha de consulta: lo esencial, fórmulas, ejemplo resuelto y error típico, con enlaces al módulo, al laboratorio y al tutor. Se puede marcar el día como estudiado e imprimir o guardar en PDF. |
-| **Ruta** | 37 módulos en 6 fases. Cada uno trae teoría, un resumen en puntos clave, fórmulas, un ejemplo resuelto, el error típico, laboratorios relacionados, problemas y un test de 8 preguntas que cambia en cada intento. Con un 80 % el módulo queda completado. |
+| **Temario** | Los 48 módulos como tarjetas de colores en 3D, una por día (DÍA 1 a DÍA 48), agrupadas por fase y con buscador. Cada tarjeta abre una ficha de consulta: lo esencial, fórmulas, ejemplo resuelto y error típico, con enlaces al módulo, al laboratorio y al tutor. Se puede marcar el día como estudiado e imprimir o guardar en PDF. |
+| **Ruta** | 48 módulos en 7 fases. Cada uno trae teoría, un resumen en puntos clave, fórmulas, un ejemplo resuelto, el error típico, laboratorios relacionados, problemas y un test de 8 preguntas que cambia en cada intento. Con un 80 % el módulo queda completado. |
 | **Diagnóstico** | Test adaptativo de 10 a 18 preguntas (modelo de respuesta al ítem de 3 parámetros) que estima tu nivel: básico, intermedio, avanzado o experto, y te dice qué módulos repasar. |
 | **Laboratorio** | 27 simuladores con pantallas tipo instrumento (fondo de osciloscopio, trazos con brillo, barras y esferas con volumen): **router estilo Cisco IOS** (dos routers y dos PC en una terminal, con rutas estáticas, OSPF, ping y 9 misiones), modulación en el tiempo (AM, FM, PM, ASK, FSK, BPSK, QPSK), disponibilidad en serie y en paralelo, síntesis de Fourier, decibelios, ruido en cascada (Friis), AM, FM con Bessel, superheterodino, muestreo y aliasing, codificación de línea y diagrama de ojo, constelaciones con ruido, Shannon y BER, Hamming y CRC, OFDM, carta de Smith, arreglos de antenas, presupuesto de radioenlace con Fresnel, presupuesto óptico/GPON, encapsulado, subredes y VLSM, Dijkstra paso a paso, congestión TCP, Erlang B, reuso celular, órbitas satelitales y Diffie-Hellman con SHA-256. |
 | **Práctica** | 68 generadores de problemas numéricos con datos nuevos cada vez y solución paso a paso. Repaso espaciado: lo que fallas vuelve a los 1, 2, 4, 8, 16 y 35 días. |
-| **Examen** | Simulacro de 20 preguntas sin ayudas, de todo el temario (repartidas entre las 6 fases) o de una sola fase. Nota sobre 10, desglose por fase, revisión de errores e historial. Lo fallado pasa al repaso. |
-| **Tarjetas** | 224 términos del glosario con sistema Leitner, en los dos sentidos (término → definición y al revés), filtrables por categoría. |
+| **Examen** | Simulacro de 20 preguntas sin ayudas: de redes por dominios (con el peso de cada dominio en los temas del examen CCNA 200-301 v2.0: 25, 25, 20, 20 y 10 %), de todo el temario o de una sola fase. Nota sobre 10, desglose por fase o por dominio, revisión de errores e historial. Lo fallado pasa al repaso. |
+| **Tarjetas** | 259 términos del glosario con sistema Leitner, en los dos sentidos (término → definición y al revés), filtrables por categoría. |
 | **Fórmulas** | Todas las fórmulas del temario con buscador. |
 | **Tutor** (opcional) | Claude en 5 modos: profesor, examinador, problemas paso a paso, entrevista técnica de trabajo y resolución de averías, con el contexto del módulo que estudias. |
 | **Recursos** | Cursos gratuitos, herramientas (Wireshark, GNU Radio, Packet Tracer, GNS3…), normas (UIT, 3GPP, IETF, CONATEL), certificaciones (CCNA, Network+, CWNA) y libros clásicos. |
-| **Ajustes** | Tema claro/oscuro, clave de API, exportar e importar el progreso. |
+| **Ajustes** | Tema claro/oscuro, tamaño de la letra (normal, grande o muy grande), clave de API, exportar e importar el progreso. |
 
 **Una sola app.** TeleClau y Telecomall (la versión creada en paralelo) están fusionadas aquí: los temas propios de Telecomall (par trenzado y coaxial, Wi-Fi y Bluetooth, gestión de redes, tendencias), sus preguntas, resúmenes, problemas y términos están dentro de los módulos. La dirección antigua `telecomall/` redirige a esta app, y el XP que tuvieras allí se suma una sola vez.
 
@@ -31,6 +31,7 @@ XP, racha, módulos completados, repasos y tiempo de estudio se guardan en el `l
 4. **Medios y RF**: par trenzado y coaxial · líneas de transmisión · microondas y guías de onda · antenas · propagación y presupuesto de enlace · fibra óptica
 5. **Redes**: OSI y TCP/IP · Wi-Fi, Bluetooth e IoT · routers y switches estilo Cisco IOS · Ethernet, LAN y Wi-Fi · IP y subredes · enrutamiento · TCP y UDP · DNS, web, VoIP y QoS
 6. **Sistemas**: telefonía y tráfico · móviles de 1G a 6G · satélites · acceso y banda ancha · radiodifusión y TV digital · IoT, SDN y NFV · seguridad · regulación y espectro · gestión y medidas de red · tendencias (6G, IA, cuántica)
+7. **Redes empresariales** (temas del examen CCNA 200-301 v2.0): interfaces, cables y diagnóstico · VLAN, troncales, EtherChannel y puertos de borde · Spanning Tree (Rapid PVST+) · direccionamiento IPv6 · tabla de rutas y rutas estáticas · OSPFv2, OSPFv3, HSRP y VRRP · DHCPv4, DNS y NAT/PAT · ACL, AAA y SSH/SCP/SFTP · VPN IPsec y seguridad de capa 2 · virtualización, Wi-Fi empresarial y clientes · IA, automatización, SNMP y syslog
 
 ## Probarlo en tu computadora
 
@@ -93,3 +94,7 @@ npm test
 Comprueban la integridad del temario (respuestas válidas, laboratorios existentes, HTML equilibrado), que cada generador de problemas acepte su propia respuesta en 60 variantes, los cálculos numéricos (Erlang B, Friis, Bessel, Hamming, CRC, subredes, FFT…) el diagnóstico con estudiantes simulados (acierta el nivel exacto en ~86 % de los casos y nunca se desvía más de uno), y el simulador de routers (las 9 misiones resueltas con comandos, adyacencias OSPF, abreviaturas y errores).
 
 Las dificultades del diagnóstico están asignadas por criterio docente, no calibradas con datos reales: el resultado orienta, no certifica.
+
+## Marcas
+
+NetLab2.0 es un material de estudio independiente: no está afiliado, patrocinado ni aprobado por Cisco Systems. CCNA y Cisco son marcas de Cisco Systems, Inc., y aquí solo se mencionan para describir qué temas cubre el contenido.

@@ -1,4 +1,4 @@
-# Instrucciones del proyecto (TeleClau + Telecomall)
+# Instrucciones del proyecto (NetLab2.0, antes TeleClau + Telecomall)
 
 Este archivo guarda las instrucciones de la dueña del proyecto para que cualquier sesión de Claude las siga. Añade aquí cada instrucción nueva que dé en el chat.
 
@@ -29,3 +29,5 @@ Este archivo guarda las instrucciones de la dueña del proyecto para que cualqui
 3. 2026-12-17 — «Ponlo en el repositorio telecomunicacionesclau»: la versión combinada va también a la rama principal (`claude/awesome-hawking-069ps8`), que es la que publica GitHub Pages.
 4. 2026-12-17 — Un temario visual como una cuadrícula de tarjetas de colores con «DÍA N» (a partir de una imagen de ejemplo), con todos los temas de los dos temarios y fichas para consultarlos en la práctica. Pestaña «Temario».
 5. 2026-12-21 — Juntar las dos versiones en una sola app, con lo mejor de ambas «incluido lo de Cisco y routers», sin segunda copia; preguntar antes de quitar o archivar otro repositorio o página publicada (no había otro: Telecomall vivía en `telecomall/`). Mejorar los gráficos para que no parezcan hechos con IA y se vean casi en 3D. Se añadieron 5 módulos (m33–m37, entre ellos routers y switches estilo Cisco IOS), el laboratorio de router con terminal, modulación en el tiempo, disponibilidad y pantallas tipo instrumento.
+6. 2026-12-23 — «Primero actualiza a la nueva versión, añade los temas que faltan, que la visualización de la letra y la lectura sea amena»: contenido al temario nuevo del examen CCNA 200-301 v2.0 (vigente desde el 3 de febrero de 2027). Se añadió la fase 7 «Redes empresariales» (m38–m48, `modulos-5.js` y `modulos-6.js`), el mapa de dominios (`js/content/ccna.js`), el simulacro de redes por dominios, 35 términos del glosario, letra más grande y ajustable (Ajustes) y una lectura más aireada.
+7. 2026-12-23 — La app cambia de nombre a **NetLab2.0** y su objetivo es aprender redes, no una certificación. No usar el logo de Cisco ni «CCNA» en el nombre o los títulos: CCNA solo puede aparecer para describir qué temas cubre, siempre con el aviso de que la app no está afiliada ni aprobada por Cisco (`AVISO_MARCAS` en `js/content/ccna.js`). La dueña quiere ver los cambios antes de que se publiquen en GitHub Pages.

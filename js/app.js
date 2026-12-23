@@ -3,6 +3,7 @@ import { MODULOS } from "./content/temario.js";
 import { GLOSARIO, CATEGORIAS } from "./content/glosario.js";
 import { PROBLEMAS, comprobar } from "./content/problemas.js";
 import { FASES, DATOS, RECURSOS } from "./content/extras.js";
+import { CCNA_DOMINIOS, CCNA_MODULOS, AVISO_MARCAS, cupoCCNA } from "./content/ccna.js";
 import { LABS_A } from "./labs-a.js";
 import { LABS_B } from "./labs-b.js";
 import { LABS_C } from "./labs-c.js";
@@ -24,7 +25,7 @@ const shuffle = (a, r = Math.random) => { a = a.slice(); for (let i = a.length -
 
 /* ===================== Estado ===================== */
 const KEY = "teleclau:v1";
-const BASE = { xp: 0, racha: 0, ultimoDia: null, mejorRacha: 0, minutos: 0, hechos: {}, quiz: {}, srs: {}, diag: null, labs: [], resueltos: 0, cat: "Todas", dir: "termino", tema: "auto", actividad: {}, tutor: [], examenes: [], modoTutor: "profe", dias: {} };
+const BASE = { xp: 0, racha: 0, ultimoDia: null, mejorRacha: 0, minutos: 0, hechos: {}, quiz: {}, srs: {}, diag: null, labs: [], resueltos: 0, cat: "Todas", dir: "termino", tema: "auto", actividad: {}, tutor: [], examenes: [], modoTutor: "profe", dias: {}, letra: "m" };
 let S = load();
 migrarTelecomall();
 /* Telecomall se fusionó en TeleClau: la primera vez se suma su XP, se copia su clave de API y sus temas leídos. */
@@ -66,6 +67,7 @@ setInterval(() => { if (document.visibilityState === "visible" && Date.now() - u
 function aplicarTema() {
   if (S.tema === "auto") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", S.tema);
+  document.documentElement.setAttribute("data-letra", S.letra || "m");
 }
 
 /* ===================== Cabecera ===================== */
@@ -75,7 +77,7 @@ function stats() {
   $("streak").textContent = S.racha && S.ultimoDia >= E.hoy() - 1 ? S.racha : 0;
   $("planpct").textContent = pctRuta() + "%";
   $("lvl").textContent = S.diag ? E.NIVELES[S.diag.nivel - 1].nombre : "—";
-  const r = $("ruler"); r.innerHTML = "";
+  const r = $("ruler"); r.innerHTML = ""; r.style.gridTemplateColumns = `repeat(${FASES.length},1fr)`;
   for (const f of FASES) {
     const ms = MODULOS.filter((m) => m.fase === f.n), hechos = ms.filter((m) => S.hechos[m.id]).length;
     r.append(h("a", { href: "#ruta", cls: "fase-chip" + (hechos === ms.length ? " done" : hechos ? " now" : ""), title: `${f.nombre}: ${hechos}/${ms.length}` }, [h("span", { text: "F" + f.n }), h("i", { style: `width:${(100 * hechos) / ms.length}%` })]));
@@ -94,7 +96,7 @@ function ruta() {
   const vista = VISTAS.includes(v) ? v : "inicio";
   document.querySelectorAll("section.view").forEach((s) => (s.hidden = s.id !== "v-" + vista));
   document.querySelectorAll("#tabs a").forEach((a) => { const t = a.getAttribute("href").slice(1); t === (vista === "modulo" ? "ruta" : vista === "ficha" ? "temario" : vista) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
-  ({ inicio: vInicio, temario: vTemario, ficha: () => vFicha(arg), ruta: vRuta, modulo: () => vModulo(arg), diagnostico: vDiag, lab: () => vLab(arg), practica: vPractica, examen: vExamen, tarjetas: vTarjetas, formulas: vFormulas, tutor: vTutor, recursos: vRecursos, ajustes: vAjustes })[vista]();
+  ({ inicio: vInicio, temario: vTemario, ficha: () => vFicha(arg), ruta: vRuta, modulo: () => vModulo(arg), diagnostico: vDiag, lab: () => vLab(arg), practica: vPractica, examen: () => vExamen(arg), tarjetas: vTarjetas, formulas: vFormulas, tutor: vTutor, recursos: vRecursos, ajustes: vAjustes })[vista]();
   const act = document.querySelector("#tabs a[aria-current]"); if (act) act.scrollIntoView({ block: "nearest", inline: "center" });
   scrollTo(0, 0);
 }
@@ -117,6 +119,7 @@ function vInicio() {
       h("a", { cls: "panel big", href: sig ? "#modulo/" + sig.id : "#ruta" }, [h("span", { cls: "label", text: "Sigue la ruta" }), h("b", { text: sig ? `${sig.icono} ${sig.titulo}` : "¡Ruta completada! 🎓" }), h("small", { text: sig ? `Fase ${sig.fase} · módulo ${sig.num} de ${MODULOS.length}` : "Repasa o explora los laboratorios" })]),
       h("a", { cls: "panel big", href: "#practica" }, [h("span", { cls: "label", text: "Repaso espaciado" }), h("b", { text: due ? `${due} pendiente${due > 1 ? "s" : ""} hoy` : "Al día ✨" }), h("small", { text: "Preguntas y problemas que fallaste vuelven justo antes de olvidarlos." })]),
       h("a", { cls: "panel big", href: "#lab" }, [h("span", { cls: "label", text: "Laboratorio" }), h("b", { text: `${LABS.length} simuladores` }), h("small", { text: "Modulación, antenas, fibra, subredes, Dijkstra, TCP…" })]),
+      h("a", { cls: "panel big", href: "#examen/ccna" }, [h("span", { cls: "label", text: "Simulacro de redes" }), h("b", { text: "Examen por dominios" }), h("small", { text: "Preguntas repartidas como los temas del examen CCNA 200-301 v2.0 (desde el 3 de febrero de 2027)." })]),
     ]),
   );
   // Problema del día
@@ -144,12 +147,12 @@ function actividadSemana() {
 /* ===================== Ruta ===================== */
 function vRuta() {
   const box = $("v-ruta"); box.innerHTML = "";
-  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Ruta de aprendizaje" }), h("p", { cls: "intro", text: `${MODULOS.length} módulos en 6 fases, de los fundamentos a los sistemas reales. Cada módulo tiene teoría, fórmulas, un ejemplo resuelto, el error típico, un laboratorio y un test. Apruébalo con un 80 % para marcarlo como completado.` })]));
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Ruta de aprendizaje" }), h("p", { cls: "intro", text: `${MODULOS.length} módulos en ${FASES.length} fases, de los fundamentos a las redes empresariales del CCNA. Cada módulo tiene teoría, fórmulas, un ejemplo resuelto, el error típico, un laboratorio y un test. Apruébalo con un 80 % para marcarlo como completado.` })]));
   if (S.diag?.flojos?.length) box.append(h("div", { cls: "panel tip" }, [h("b", { text: "Recomendado según tu diagnóstico: " }), ...S.diag.flojos.slice(0, 6).map((id) => h("a", { cls: "chip", href: "#modulo/" + id, text: modById(id).icono + " " + modById(id).titulo }))]));
   for (const f of FASES) {
     const ms = MODULOS.filter((m) => m.fase === f.n);
     box.append(h("div", { cls: "fase" }, [
-      h("div", { cls: "fase-head" }, [h("span", { cls: "label", text: "Fase " + f.n }), h("h3", { text: f.nombre }), h("p", { cls: "note", text: f.desc })]),
+      h("div", { cls: "fase-head" }, [h("span", { cls: "label", text: "Fase " + f.n }), h("h3", { text: f.nombre }), h("p", { cls: "note", text: f.desc }), f.n === 7 ? h("p", { cls: "note aviso", text: AVISO_MARCAS }) : null]),
       h("div", { cls: "mods" }, ms.map((m) => {
         const q = S.quiz[m.id];
         return h("a", { cls: "mod" + (S.hechos[m.id] ? " done" : ""), href: "#modulo/" + m.id }, [
@@ -492,30 +495,37 @@ let EX = null;
 function nuevoExamen(fase) {
   const pool = (f) => shuffle(BANCO.filter((q) => modById(q.mod).fase === f));
   let qs;
-  if (fase) qs = pool(fase).slice(0, N_EXAMEN);
-  else { // reparto equilibrado entre las 6 fases (4,4,3,3,3,3) y por dificultad dentro de cada fase
+  if (fase === "ccna") { // simulacro del CCNA 200-301 v2.0: preguntas repartidas según el peso de cada dominio
+    const porDominio = (d) => shuffle(BANCO.filter((q) => CCNA_MODULOS[q.mod] === d));
+    qs = cupoCCNA(N_EXAMEN).flatMap(([d, n]) => porDominio(d).slice(0, n));
+  } else if (fase) qs = pool(fase).slice(0, N_EXAMEN);
+  else { // reparto equilibrado entre las fases y por dificultad dentro de cada fase
     const cupo = FASES.map((f, i) => [f.n, Math.floor(N_EXAMEN / FASES.length) + (i < N_EXAMEN % FASES.length ? 1 : 0)]);
     qs = cupo.flatMap(([f, n]) => pool(f).sort((a, b) => a.d - b.d).filter((_, i, arr) => arr.length <= n || i % Math.floor(arr.length / n) === 0).slice(0, n));
   }
   return { fase: fase || 0, qs: shuffle(qs).map((q) => ({ ...q, ord: shuffle(q.o.map((_, k) => k)) })), i: 0, resp: [], t0: Date.now() };
 }
-function vExamen() {
+function vExamen(modo) {
   const box = $("v-examen"); box.innerHTML = "";
   box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Simulacro de examen" }), h("p", { cls: "intro", text: `${N_EXAMEN} preguntas sin ayudas ni correcciones hasta el final, como en un examen real. Al terminar ves tu nota sobre 10, el desglose por fase y las preguntas falladas, que pasan a tu repaso.` })]));
   if (!EX) {
-    const fase = h("select", { "aria-label": "Fases" }, [h("option", { value: "", text: "Todo el temario (mezcla de las 6 fases)" }), ...FASES.map((f) => h("option", { value: f.n, text: `Solo fase ${f.n} · ${f.nombre}` }))]);
-    box.append(h("div", { cls: "panel", style: "display:grid;gap:12px" }, [h("label", { cls: "ctl" }, [h("span", { cls: "ctl-l", text: "Contenido" }), fase]),
-      h("div", { cls: "row" }, [h("button", { cls: "btn", type: "button", text: "Empezar el simulacro", onclick: () => { EX = nuevoExamen(+fase.value || 0); vExamen(); } })])]));
+    const fase = h("select", { "aria-label": "Fases" }, [h("option", { value: "ccna", text: "Redes por dominios (temas del examen CCNA 200-301 v2.0)" }), h("option", { value: "", text: `Todo el temario (mezcla de las ${FASES.length} fases)` }), ...FASES.map((f) => h("option", { value: f.n, text: `Solo fase ${f.n} · ${f.nombre}` }))]);
+    fase.value = modo === "ccna" ? "ccna" : "";
+    const nota = h("p", { cls: "note" });
+    const explicar = () => { nota.textContent = fase.value === "ccna" ? `Reparte las preguntas según el peso de cada dominio en los temas del examen CCNA 200-301 v2.0: ${CCNA_DOMINIOS.map((d) => `${d.nombre} ${d.peso} %`).join(", ")}. ${AVISO_MARCAS}` : ""; nota.hidden = !nota.textContent; };
+    fase.onchange = explicar; explicar();
+    box.append(h("div", { cls: "panel", style: "display:grid;gap:12px" }, [h("label", { cls: "ctl" }, [h("span", { cls: "ctl-l", text: "Contenido" }), fase]), nota,
+      h("div", { cls: "row" }, [h("button", { cls: "btn", type: "button", text: "Empezar el simulacro", onclick: () => { EX = nuevoExamen(fase.value === "ccna" ? "ccna" : +fase.value || 0); vExamen(); } })])]));
     const hist = S.examenes || [];
     if (hist.length) box.append(h("div", { cls: "panel", style: "display:grid;gap:10px" }, [h("h3", { text: "Historial" }),
-      h("ul", { cls: "res" }, hist.slice().reverse().slice(0, 10).map((x) => h("li", {}, [h("b", { text: `${x.nota.toFixed(1)} / 10` }), h("span", { text: ` — ${x.fase ? "Fase " + x.fase : "Todo el temario"} · ${new Date(x.fecha).toLocaleDateString("es", { day: "numeric", month: "short" })} · ${horas(Math.max(1, Math.round(x.min)))}` })])))]));
+      h("ul", { cls: "res" }, hist.slice().reverse().slice(0, 10).map((x) => h("li", {}, [h("b", { text: `${x.nota.toFixed(1)} / 10` }), h("span", { text: ` — ${x.fase === "ccna" ? "Redes por dominios" : x.fase ? "Fase " + x.fase : "Todo el temario"} · ${new Date(x.fecha).toLocaleDateString("es", { day: "numeric", month: "short" })} · ${horas(Math.max(1, Math.round(x.min)))}` })])))]));
     return;
   }
   if (EX.i >= EX.qs.length) return box.append(resultadoExamen());
   const q = EX.qs[EX.i], m = modById(q.mod);
   const prog = h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * EX.i) / EX.qs.length}%` })]);
   const pnl = h("div", { cls: "panel", style: "display:grid;gap:12px" }, [
-    h("span", { cls: "label", text: `Pregunta ${EX.i + 1} de ${EX.qs.length} · Fase ${m.fase}` }), prog,
+    h("span", { cls: "label", text: `Pregunta ${EX.i + 1} de ${EX.qs.length} · ${EX.fase === "ccna" ? CCNA_DOMINIOS[CCNA_MODULOS[q.mod] - 1].nombre : "Fase " + m.fase}` }), prog,
     h("h3", { html: q.q }),
     h("div", { cls: "opts" }, [...q.ord.map((k) => h("button", { cls: "opt-btn", type: "button", html: q.o[k], onclick: () => responder(k) })),
       h("button", { cls: "opt-btn nose", type: "button", text: "No lo sé", onclick: () => responder(-1) })]),
@@ -532,12 +542,13 @@ function resultadoExamen() {
     if (S.examenes.length > 50) S.examenes.shift();
     EX.guardado = true; ganar(n * 4 + (nota >= 8 ? 40 : 0));
   }
-  const porFase = FASES.map((f) => { const idx = EX.qs.map((q, i) => i).filter((i) => modById(EX.qs[i].mod).fase === f.n); return [f, idx.length, idx.filter((i) => ok[i]).length]; }).filter(([, t]) => t);
+  const grupos = EX.fase === "ccna" ? CCNA_DOMINIOS.map((d) => [`D${d.n} · ${d.nombre}`, (q) => CCNA_MODULOS[q.mod] === d.n]) : FASES.map((f) => [`F${f.n} · ${f.nombre}`, (q) => modById(q.mod).fase === f.n]);
+  const porFase = grupos.map(([t, es]) => { const idx = EX.qs.map((q, i) => i).filter((i) => es(EX.qs[i])); return [t, idx.length, idx.filter((i) => ok[i]).length]; }).filter(([, t]) => t);
   const veredicto = nota >= 9 ? "Sobresaliente 🏆" : nota >= 7 ? "Notable 🎉" : nota >= 6 ? "Aprobado ✅" : "Aún no: repasa los temas señalados 📚";
   const pnl = h("div", { cls: "panel", style: "display:grid;gap:12px" }, [
     h("span", { cls: "label", text: "Resultado" }), h("h3", { text: `${nota.toFixed(1)} / 10 · ${veredicto}` }),
     h("p", { cls: "note", text: `${n} de ${EX.qs.length} correctas. Las falladas ya están en tu repaso espaciado.` }),
-    ...porFase.map(([f, t, k]) => h("div", { cls: "barrow" }, [h("span", { text: `F${f.n} · ${f.nombre}` }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * k) / t}%` })]), h("small", { text: `${k}/${t}` })])),
+    ...porFase.map(([nombre, t, k]) => h("div", { cls: "barrow" }, [h("span", { text: nombre }), h("div", { cls: "progress" }, [h("i", { style: `width:${(100 * k) / t}%` })]), h("small", { text: `${k}/${t}` })])),
   ]);
   const fall = EX.qs.map((q, i) => [q, i]).filter(([, i]) => !ok[i]);
   if (fall.length) pnl.append(h("h3", { text: "Revisa tus errores" }), ...fall.map(([q, i]) => h("div", { cls: "q ko" }, [h("p", { html: `<b>${q.q}</b>` }),
@@ -615,6 +626,7 @@ function md(s) {
 function vRecursos() {
   const box = $("v-recursos"); box.innerHTML = "";
   box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Recursos" }), h("p", { cls: "intro", text: "Cursos gratuitos, herramientas para practicar, normas oficiales y los libros de referencia de la carrera." })]));
+  box.append(h("p", { cls: "note aviso", text: AVISO_MARCAS }));
   for (const g of RECURSOS) box.append(h("div", { cls: "panel" }, [h("h3", { text: g.cat }), h("ul", { cls: "res" }, g.items.map(([t, u, d]) => h("li", {}, [u ? h("a", { href: u, target: "_blank", rel: "noopener", text: t }) : h("b", { text: t }), h("span", { text: " — " + d })])))]));
 }
 
@@ -624,10 +636,11 @@ function vAjustes() {
   const key = h("input", { type: "password", placeholder: "sk-ant-…", autocomplete: "off", "aria-label": "Clave de API" });
   const estado = h("p", { cls: "note", text: getKey() ? `Clave guardada en este navegador. Modelo: ${MODEL}.` : "Sin clave: el tutor está desactivado." });
   const file = h("input", { type: "file", accept: "application/json", hidden: true, onchange: async (e) => {
-    try { const d = JSON.parse(await e.target.files[0].text()); if (typeof d.xp !== "number") throw 0; S = { ...BASE, ...d }; save(); aplicarTema(); stats(); toast("Progreso importado"); vAjustes(); } catch { alert("El archivo no es un progreso válido de TeleClau."); }
+    try { const d = JSON.parse(await e.target.files[0].text()); if (typeof d.xp !== "number") throw 0; S = { ...BASE, ...d }; save(); aplicarTema(); stats(); toast("Progreso importado"); vAjustes(); } catch { alert("El archivo no es un progreso válido de NetLab2.0."); }
   } });
   box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Ajustes" })]),
-    h("div", { cls: "panel", style: "display:grid;gap:10px" }, [h("h3", { text: "Apariencia" }), h("div", { cls: "seg", role: "group" }, [["auto", "Automático"], ["light", "Claro"], ["dark", "Oscuro"]].map(([v, t]) => h("button", { type: "button", "aria-pressed": String(S.tema === v), text: t, onclick: () => { S.tema = v; save(); aplicarTema(); vAjustes(); } })))]),
+    h("div", { cls: "panel", style: "display:grid;gap:10px" }, [h("h3", { text: "Apariencia" }), h("div", { cls: "seg", role: "group" }, [["auto", "Automático"], ["light", "Claro"], ["dark", "Oscuro"]].map(([v, t]) => h("button", { type: "button", "aria-pressed": String(S.tema === v), text: t, onclick: () => { S.tema = v; save(); aplicarTema(); vAjustes(); } }))),
+      h("span", { cls: "label", text: "Tamaño de la letra" }), h("div", { cls: "seg", role: "group", "aria-label": "Tamaño de la letra" }, [["s", "Normal"], ["m", "Grande"], ["l", "Muy grande"]].map(([v, t]) => h("button", { type: "button", "aria-pressed": String((S.letra || "m") === v), text: t, onclick: () => { S.letra = v; save(); aplicarTema(); vAjustes(); } })))]),
     h("div", { cls: "panel", style: "display:grid;gap:10px" }, [h("h3", { text: "Tutor con Claude (opcional)" }),
       h("p", { cls: "note", html: "Crea una clave en <a href='https://platform.claude.com/' target='_blank' rel='noopener'>platform.claude.com</a> (el uso se cobra en esa cuenta). La clave se guarda solo en este navegador y se envía únicamente a la API de Claude. No la uses en computadoras compartidas." }),
       h("form", { cls: "row", onsubmit: (e) => { e.preventDefault(); if (key.value.trim()) { setKey(key.value.trim()); key.value = ""; toast("Clave guardada"); vAjustes(); } } }, [key, h("button", { cls: "btn", text: "Guardar" }), getKey() ? h("button", { cls: "btn ghost", type: "button", text: "Olvidar clave", onclick: () => { setKey(""); vAjustes(); } }) : null]), estado]),
@@ -635,14 +648,14 @@ function vAjustes() {
       h("div", { cls: "row" }, [h("button", { cls: "btn ghost", type: "button", text: "Exportar", onclick: () => { const { tutor, ...rest } = S; const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(rest, null, 1)], { type: "application/json" })), download: "teleclau-progreso.json" }); a.click(); } }),
         h("button", { cls: "btn ghost", type: "button", text: "Importar", onclick: () => file.click() }), file,
         h("button", { cls: "btn danger", type: "button", text: "Borrar todo el progreso", onclick: () => { if (confirm("¿Seguro? Se borrará tu XP, módulos completados y repasos.")) { S = { ...BASE, tema: S.tema }; save(); stats(); vAjustes(); } } })])]),
-    h("p", { cls: "note", text: "TeleClau · contenido educativo. Revisa siempre las normas vigentes y la bibliografía de tu curso." }));
+    h("p", { cls: "note", text: "NetLab2.0 · contenido educativo. Revisa siempre las normas vigentes y la bibliografía de tu curso." }));
 }
 
 /* ===================== Arranque ===================== */
 aplicarTema();
 stats();
 ruta();
-if (S.migradoXP && !S.avisoTA) { S.avisoTA = true; save(); setTimeout(() => toast(`Telecomall ahora es parte de TeleClau: sumamos tus ${S.migradoXP} XP`), 600); }
+if (S.migradoXP && !S.avisoTA) { S.avisoTA = true; save(); setTimeout(() => toast(`Telecomall ahora es parte de NetLab2.0: sumamos tus ${S.migradoXP} XP`), 600); }
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").then((reg) => {
     const urls = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((e) => e.name)];
