@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.clafigue8.netlab",
+  "appName": "NetLab2.0",
+  "webDir": "www",
+  "android": { "backgroundColor": "#f1f6ff" }
+}

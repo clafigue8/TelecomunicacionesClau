@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="NetLab2.0">
+  <title>NetLab2.0</title>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3d6fe0"/><stop offset=".55" stop-color="#9a5fe6"/><stop offset="1" stop-color="#e0699c"/>
+    </linearGradient>
+    <filter id="brillo" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter>
+    <path id="ruta" d="M168 356V156L344 356V156"/>
+  </defs>
+  <style>
+    .enlace { stroke-dasharray: 700; stroke-dashoffset: 700; animation: trazo 1s .15s cubic-bezier(.6,0,.3,1) forwards; }
+    .nodo { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: aparece .45s cubic-bezier(.3,1.6,.5,1) forwards; }
+    .n1 { animation-delay: .1s } .n2 { animation-delay: .35s } .n3 { animation-delay: .65s } .n4 { animation-delay: .95s }
+    .onda { opacity: 0; animation: onda 2.4s 1.2s ease-out infinite; }
+    .onda.o2 { animation-delay: 1.5s }
+    .paquete { opacity: 0; animation: ver .3s 1.15s forwards; }
+    @keyframes trazo { to { stroke-dashoffset: 0 } }
+    @keyframes aparece { to { transform: scale(1) } }
+    @keyframes onda { 0% { opacity: 0 } 20% { opacity: .6 } 100% { opacity: 0 } }
+    @keyframes ver { to { opacity: 1 } }
+    @media (prefers-reduced-motion: reduce) {
+      .enlace, .nodo, .onda, .paquete { animation: none; stroke-dashoffset: 0; transform: none; opacity: 1 }
+      .paquete { display: none }
+    }
+  </style>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <g fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round">
+    <path class="onda" d="M354.8 95A62 62 0 0 1 405 146"/>
+    <path class="onda o2" d="M361.4 57.5A100 100 0 0 1 442.5 139"/>
+  </g>
+  <use href="#ruta" class="enlace" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <g class="nodo n1"><circle cx="168" cy="356" r="34" fill="#fff"/><circle cx="168" cy="356" r="15" fill="#3d6fe0"/></g>
+  <g class="nodo n2"><circle cx="168" cy="156" r="34" fill="#fff"/><circle cx="168" cy="156" r="15" fill="#7d6de4"/></g>
+  <g class="nodo n3"><circle cx="344" cy="356" r="34" fill="#fff"/><circle cx="344" cy="356" r="15" fill="#b06bc0"/></g>
+  <g class="nodo n4"><circle cx="344" cy="156" r="34" fill="#fff"/><circle cx="344" cy="156" r="15" fill="#e0699c"/></g>
+  <g class="paquete">
+    <circle r="30" fill="#ffd66b" opacity=".6" filter="url(#brillo)"/>
+    <circle r="13" fill="#ffd66b" stroke="#fff" stroke-width="4"/>
+    <animateMotion dur="2.4s" begin="1.15s" repeatCount="indefinite" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines=".45 0 .55 1"><mpath href="#ruta"/></animateMotion>
+  </g>
+</svg>

@@ -662,7 +662,7 @@ aplicarTema();
 stats();
 ruta();
 if (S.migradoXP && !S.avisoTA) { S.avisoTA = true; save(); setTimeout(() => toast(`Telecomall ahora es parte de NetLab2.0: sumamos tus ${S.migradoXP} XP`), 600); }
-if ("serviceWorker" in navigator && location.protocol === "https:") {
+if ("serviceWorker" in navigator && location.protocol === "https:" && !window.Capacitor) {
   navigator.serviceWorker.register("sw.js").then((reg) => {
     const urls = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((e) => e.name)];
     (reg.active || reg.installing || reg.waiting)?.postMessage({ cache: urls });
