@@ -5,6 +5,7 @@ import { MODULOS_3 } from "./modulos-3.js";
 import { MODULOS_4 } from "./modulos-4.js";
 import { MODULOS_5 } from "./modulos-5.js";
 import { MODULOS_6 } from "./modulos-6.js";
+import { MODULOS_7 } from "./modulos-7.js";
 import { EXTRA_TA, PUNTOS } from "./fusion.js";
 import { PROFUNDIZA_1 } from "./profundiza-1.js";
 import { PROFUNDIZA_2 } from "./profundiza-2.js";
@@ -59,7 +60,7 @@ const puntos = (id) => (PUNTOS[id] ? `\n<details class="puntos"><summary>Resumen
 const BASE = [...MODULOS_1, ...MODULOS_2, ...MODULOS_3];
 const N = Object.fromEntries(MODULOS_4.map((m) => [m.id, m]));
 const orden = BASE.flatMap((m) => ({ m14: [N.m33, m], m20: [m, N.m34], m22: [m, N.m37] })[m.id] || [m]);
-orden.push(N.m35, N.m36, ...MODULOS_5, ...MODULOS_6);
+orden.push(N.m35, N.m36, ...MODULOS_5, ...MODULOS_6, ...MODULOS_7);
 export const MODULOS = orden
   .map((m) => ({ ...m, teoria: m.teoria + (PROF[m.id] || "") + puntos(m.id), quiz: [...m.quiz, ...(EXTRA[m.id] || []), ...(EXTRA_TA[m.id] || [])] }))
   .map((m, i) => ({ ...m, num: i + 1, labsExtra: { m05: ["modtiempo"], m06: ["modtiempo"], m10: ["modtiempo"], m22: ["cli"], m21: ["cli"] }[m.id] || [] }));

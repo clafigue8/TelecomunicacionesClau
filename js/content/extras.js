@@ -7,6 +7,7 @@ export const FASES = [
   { n: 5, nombre: "Redes de datos", desc: "Capas, Ethernet, IP, enrutamiento, TCP y servicios." },
   { n: 6, nombre: "Sistemas y servicios", desc: "Telefonía, móviles, satélites, acceso, TV, IoT, seguridad y regulación." },
   { n: 7, nombre: "Redes empresariales", desc: "Switching, Spanning Tree, IPv6, OSPF, servicios, seguridad, Wi-Fi empresarial e IA. Cubre los temas del examen CCNA 200-301 v2.0." },
+  { n: 8, nombre: "Ciberseguridad", desc: "De las bases a la práctica: ética, Linux, reconocimiento, criptografía, seguridad web, pruebas de penetración y defensa." },
 ];
 
 export const DATOS = [

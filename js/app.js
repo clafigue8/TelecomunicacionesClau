@@ -147,7 +147,7 @@ function actividadSemana() {
 /* ===================== Ruta ===================== */
 function vRuta() {
   const box = $("v-ruta"); box.innerHTML = "";
-  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Ruta de aprendizaje" }), h("p", { cls: "intro", text: `${MODULOS.length} módulos en ${FASES.length} fases, de los fundamentos a las redes empresariales del CCNA. Cada módulo tiene teoría, fórmulas, un ejemplo resuelto, el error típico, un laboratorio y un test. Apruébalo con un 80 % para marcarlo como completado.` })]));
+  box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Ruta de aprendizaje" }), h("p", { cls: "intro", text: `${MODULOS.length} módulos en ${FASES.length} fases, de los fundamentos a las redes empresariales y la ciberseguridad. Cada módulo tiene teoría, fórmulas, un ejemplo resuelto, el error típico, un laboratorio y un test. Apruébalo con un 80 % para marcarlo como completado.` })]));
   if (S.diag?.flojos?.length) box.append(h("div", { cls: "panel tip" }, [h("b", { text: "Recomendado según tu diagnóstico: " }), ...S.diag.flojos.slice(0, 6).map((id) => h("a", { cls: "chip", href: "#modulo/" + id, text: modById(id).icono + " " + modById(id).titulo }))]));
   for (const f of FASES) {
     const ms = MODULOS.filter((m) => m.fase === f.n);
@@ -312,7 +312,7 @@ function vLab(id) {
   const box = $("v-lab"); box.innerHTML = "";
   if (!id || !labById(id)) {
     box.append(h("div", { cls: "intro-block" }, [h("h2", { text: "Laboratorio" }), h("p", { cls: "intro", text: "Simuladores para experimentar con los conceptos: mueve los controles y observa. Aprender tocando fija lo que la teoría explica." })]));
-    const grupos = [["Señales y modulación", ["espectro", "db", "ruido", "am", "fm", "modtiempo", "receptor"]], ["Comunicaciones digitales", ["muestreo", "linea", "constelacion", "shannon", "hamming", "ofdm"]], ["RF, antenas y medios", ["tlinea", "antena", "enlace", "fibra"]], ["Routers, switches y redes", ["cli", "switch", "encapsulado", "subred", "dijkstra", "tcp"]], ["Sistemas", ["erlang", "celular", "satelite", "dh", "disponibilidad"]]];
+    const grupos = [["Señales y modulación", ["espectro", "db", "ruido", "am", "fm", "modtiempo", "receptor"]], ["Comunicaciones digitales", ["muestreo", "linea", "constelacion", "shannon", "hamming", "ofdm"]], ["RF, antenas y medios", ["tlinea", "antena", "enlace", "fibra"]], ["Routers, switches y redes", ["cli", "switch", "encapsulado", "subred", "dijkstra", "tcp"]], ["Sistemas", ["erlang", "celular", "satelite", "dh", "disponibilidad"]], ["Ciberseguridad", ["ctf", "web"]]];
     for (const [g, ids] of grupos) box.append(h("h3", { text: g }), h("div", { cls: "labgrid" }, ids.map(labById).map((l) => h("a", { cls: "labcard" + (S.labs.includes(l.id) ? " seen" : ""), href: "#lab/" + l.id }, [h("span", { cls: "ico", text: l.icono }), h("b", { text: l.titulo }), h("small", { text: l.desc })]))));
     return;
   }
@@ -457,7 +457,7 @@ function vTemario() {
   const sigTema = FICHAS.find((x) => !S.dias[x.key]);
   box.append(h("div", { cls: "portada" }, [
       h("div", {}, [h("span", { cls: "label", text: "Temario" }), h("h2", { text: "Aprende redes paso a paso" }),
-        h("p", { cls: "intro", text: `${FICHAS.length} temas en ${FASES.length} fases, desde las señales hasta las redes empresariales. Ve a tu ritmo: cada tema tiene su lectura con preguntas para pensar, un laboratorio para practicar y un test.` })]),
+        h("p", { cls: "intro", text: `${FICHAS.length} temas en ${FASES.length} fases, desde las señales hasta las redes empresariales y la ciberseguridad. Ve a tu ritmo: cada tema tiene su lectura con preguntas para pensar, un laboratorio para practicar y un test.` })]),
       h("div", { cls: "row" }, [
         sigTema ? h("a", { cls: "btn", href: "#ficha/" + sigTema.key, text: (hechos ? "▶ Seguir con: " : "▶ Empezar por: ") + sigTema.titulo }) : h("span", { cls: "tag-ok", text: "🏆 Estudiaste todo el temario" }),
         h("a", { cls: "btn ghost", href: "#lab/switch", text: "🔀 Laboratorio de switches" }),

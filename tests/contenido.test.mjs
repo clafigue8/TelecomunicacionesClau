@@ -13,7 +13,7 @@ const fuente = readFileSync(new URL("../js/labs-a.js", import.meta.url), "utf8")
 const LAB_IDS = [...fuente.matchAll(/\{ id: "([a-z]+)", icono/g)].map((m) => m[1]);
 
 const MOD = MODULOS;
-assert.equal(MOD.length, 48, "48 módulos");
+assert.equal(MOD.length, 56, "56 módulos");
 assert.equal(new Set(MOD.map((m) => m.id)).size, MOD.length, "ids únicos");
 MOD.forEach((m, i) => {
   assert.ok(/^m\d\d$/.test(m.id) && m.num === i + 1, "id y número " + m.id);

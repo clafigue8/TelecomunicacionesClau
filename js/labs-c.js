@@ -3,6 +3,10 @@
 import { h, slider, select, lecturas, lienzo, plot, PAL, es, barras3d } from "./labkit.js";
 import * as C from "./cli.js";
 import * as W from "./switchlab.js";
+import * as K from "./ctflab.js";
+import * as W2 from "./weblab.js";
+
+const USU = W2.USUARIOS;
 
 const grid = (...k) => h("div", { cls: "ctls" }, k);
 const reads = () => h("div", { cls: "reads" });
@@ -298,6 +302,161 @@ export const LABS_C = [
         pintarMisiones();
       }
       pintar();
+      return () => {};
+    } },
+
+  { id: "ctf", icono: "🚩", titulo: "Reto de banderas en una terminal Linux", desc: "Una máquina de práctica con 7 banderas escondidas: archivos ocultos, búsquedas, registros, Base64 y escalada de privilegios con sudo y SUID.",
+    montar(el) {
+      const CLAVE = "teleclau:ctf", FS = K.crearSistema();
+      let r = K.crearReto();
+      try { const g = JSON.parse(localStorage.getItem(CLAVE)); if (g && Array.isArray(g.hechas)) r.hechas = g.hechas.filter((x) => x >= 1 && x <= K.BANDERAS.length); } catch { /* sin datos */ }
+      const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify({ hechas: r.hechas })); } catch { /* sin almacenamiento */ } };
+      const log = ["Máquina de práctica «netlab» (todo es simulado y está hecho para esto).", "Eres el usuario estudiante. Busca las 7 banderas con la forma NETLAB{...}.", "Empieza con: cat LEEME.txt   ·   help muestra los comandos"];
+      const hist = []; let hi = -1, verPista = false;
+      const out = h("pre", { cls: "term-out", "aria-live": "polite" });
+      const prompt = h("span", { cls: "term-prompt" });
+      const inp = h("input", { cls: "term-in", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "Comando", enterkeyhint: "send" });
+      const term = h("div", { cls: "term", onclick: () => inp.focus() }, [out, h("form", { cls: "term-line", onsubmit: (e) => { e.preventDefault(); enviar(); } }, [prompt, inp])]);
+      const flagIn = h("input", { type: "text", placeholder: "NETLAB{...}", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "Bandera" });
+      const msg = h("p", { cls: "note", "aria-live": "polite" });
+      const lista = h("ol", { cls: "misiones" }), pista = h("pre", { cls: "pista", hidden: true });
+      const atajos = h("div", { cls: "row atajos" }, ["ls -la", "cat LEEME.txt", "cd ..", "pwd", "sudo -l", "help"].map((c) => h("button", { cls: "btn ghost chip", type: "button", text: c, onclick: () => { inp.value = c; enviar(); } })));
+      el.append(term, atajos,
+        h("form", { cls: "row flag-form", onsubmit: (e) => { e.preventDefault(); const x = K.comprobarBandera(r, flagIn.value); msg.textContent = x.msg; msg.className = "note " + (x.ok ? "ok" : "bad"); if (x.ok) flagIn.value = ""; guardar(); pintar(); } }, [flagIn, h("button", { cls: "btn", type: "submit", text: "🚩 Entregar" })]), msg,
+        h("div", { cls: "panel", style: "display:grid;gap:10px;box-shadow:none" }, [h("h3", { text: "🎯 Banderas" }), lista, pista,
+          h("div", { cls: "row" }, [
+            h("button", { cls: "btn ghost", type: "button", text: "💡 Ver pista", onclick: () => { verPista = !verPista; pintar(); } }),
+            h("button", { cls: "btn ghost", type: "button", text: "↺ Empezar de nuevo", onclick: () => { if (!confirm("¿Borrar las banderas entregadas?")) return; r = K.crearReto(); log.length = 0; log.push("Reto reiniciado. Empieza con: cat LEEME.txt"); guardar(); pintar(); } }),
+          ])]),
+        nota("Este reto practica lo que se usa en pruebas de penetración: mirar archivos ocultos, buscar con <code>find</code> y <code>grep</code>, decodificar y aprovechar permisos mal puestos. Hazlo solo aquí o en máquinas que sean tuyas o donde tengas permiso por escrito. Con <b>↑</b> repites comandos y con <b>Tab</b> completas el nombre de un archivo."));
+      function enviar() {
+        const l = inp.value; inp.value = ""; hi = -1;
+        if (l.trim()) hist.unshift(l);
+        const p = K.prompt(r), res = K.ejecutar(r, FS, l);
+        if (res === "\f") log.length = 0; else log.push(p + " " + l + (res ? "\n" + res : ""));
+        if (log.length > 200) log.splice(0, 80);
+        pintar();
+      }
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowUp" && hist.length) { hi = Math.min(hi + 1, hist.length - 1); inp.value = hist[hi]; e.preventDefault(); }
+        else if (e.key === "ArrowDown") { hi = Math.max(hi - 1, -1); inp.value = hi >= 0 ? hist[hi] : ""; e.preventDefault(); }
+        else if (e.key === "Tab") {
+          e.preventDefault();
+          const partes = inp.value.split(" "), ult = partes.pop() || "";
+          const dir = ult.includes("/") ? ult.slice(0, ult.lastIndexOf("/") + 1) : "", pre = ult.slice(dir.length);
+          const base = dir ? (dir.startsWith("/") ? dir : r.cwd + "/" + dir) : r.cwd + "/";
+          const norm = base.replace(/\/+/g, "/").replace(/\/$/, "") || "/";
+          const cands = Object.keys(FS).filter((k) => { const pad = k.slice(0, k.lastIndexOf("/")) || "/"; return pad === norm && k.slice(k.lastIndexOf("/") + 1).startsWith(pre) && k !== norm; }).map((k) => k.slice(k.lastIndexOf("/") + 1));
+          if (cands.length === 1) { const c = cands[0]; partes.push(dir + (/\s/.test(c) ? `"${c}"` : c) + (FS[norm === "/" ? "/" + c : norm + "/" + c]?.t === "d" ? "/" : "")); inp.value = partes.join(" "); }
+        }
+      });
+      function pintar() {
+        out.textContent = log.join("\n"); prompt.textContent = K.prompt(r) + " "; out.scrollTop = out.scrollHeight;
+        lista.innerHTML = ""; let actual = -1;
+        K.BANDERAS.forEach((b, i) => {
+          const ok = r.hechas.includes(b.n); if (!ok && actual < 0) actual = i;
+          lista.append(h("li", { cls: ok ? "hecha" : i === actual ? "actual" : "" }, [h("span", { cls: "mis-ico", text: ok ? "✓" : String(b.n) }), h("span", { text: b.titulo + (ok ? " · " + b.flag : "") })]));
+        });
+        pista.hidden = !verPista || actual < 0;
+        pista.textContent = actual >= 0 ? "Pista para la bandera " + K.BANDERAS[actual].n + ":\n" + K.BANDERAS[actual].pista : "";
+        if (actual < 0) lista.append(h("li", { cls: "fin", text: "🏆 ¡Las 7 banderas! Ya sabes moverte por Linux, buscar pistas y detectar permisos peligrosos." }));
+      }
+      pintar();
+      return () => {};
+    } },
+
+  { id: "web", icono: "🕷️", titulo: "Laboratorio de seguridad web", desc: "Una tienda de práctica con fallos reales: inyección SQL, XSS, acceso a datos ajenos (IDOR) y contraseñas débiles. Atácala y luego aplica la defensa.",
+    montar(el) {
+      const CLAVE = "teleclau:web";
+      let hechas = []; try { hechas = JSON.parse(localStorage.getItem(CLAVE))?.hechas || []; } catch { /* sin datos */ }
+      const marcar = (n) => { if (!hechas.includes(n)) { hechas.push(n); try { localStorage.setItem(CLAVE, JSON.stringify({ hechas })); } catch { /* sin almacenamiento */ } } pintarMis(); };
+      let pest = "sql", verPista = false;
+      const tabs = h("div", { cls: "seg term-tabs", role: "tablist" }), cuerpo = h("div", { cls: "web-cuerpo" });
+      const lista = h("ol", { cls: "misiones" }), pista = h("pre", { cls: "pista", hidden: true });
+      const PEST = [["sql", "💉 Inicio de sesión"], ["xss", "💬 Comentarios"], ["idor", "🧾 Facturas"], ["pass", "🔑 Contraseñas"]];
+      const ventana = (url, hijos) => h("div", { cls: "navegador" }, [h("div", { cls: "nav-barra" }, [h("span", { cls: "nav-pts", text: "● ● ●" }), h("span", { cls: "nav-url", text: url })]), h("div", { cls: "nav-cuerpo" }, hijos)]);
+      const casilla = (txt, v, cb) => { const c = h("input", { type: "checkbox" }); c.checked = v; c.addEventListener("change", () => cb(c.checked)); return h("label", { cls: "casilla" }, [c, " " + txt]); };
+      el.append(tabs, cuerpo, h("div", { cls: "panel", style: "display:grid;gap:10px;box-shadow:none" }, [h("h3", { text: "🎯 Misiones" }), lista, pista,
+        h("div", { cls: "row" }, [h("button", { cls: "btn ghost", type: "button", text: "💡 Ver pista", onclick: () => { verPista = !verPista; pintarMis(); } }),
+          h("button", { cls: "btn ghost", type: "button", text: "↺ Empezar de nuevo", onclick: () => { if (!confirm("¿Borrar el progreso de este laboratorio?")) return; hechas = []; try { localStorage.removeItem(CLAVE); } catch { /* nada */ } pintarMis(); } })])]),
+        nota("La tienda es de mentira y vive dentro de la app: nada sale a Internet y ningún código de los comentarios se ejecuta de verdad, el laboratorio solo te dice qué pasaría. Practicar estos ataques en sitios ajenos sin permiso es delito; hazlo solo en laboratorios propios o en programas que lo autoricen."));
+      let prep = false, esc = false, ctrl = false;
+      const vistas = {
+        sql() {
+          const u = h("input", { type: "text", placeholder: "usuario", autocapitalize: "off", spellcheck: "false", "aria-label": "Usuario" });
+          const p = h("input", { type: "text", placeholder: "contraseña", autocapitalize: "off", spellcheck: "false", "aria-label": "Contraseña" });
+          const sql = h("pre", { cls: "codigo-sql" }), res = h("div", { cls: "web-res", "aria-live": "polite" });
+          const ver = () => { const r = W2.evaluarLogin(u.value, p.value, prep); sql.textContent = r.preparada ? r.sql + "\n-- parámetros: " + JSON.stringify(r.params) : r.sql; return r; };
+          u.addEventListener("input", ver); p.addEventListener("input", ver);
+          const entrar = () => {
+            const r = ver();
+            if (r.error) { res.className = "web-res bad"; res.textContent = "⚠️ " + r.error + ". Un mensaje así le confirma a un atacante que su texto llega crudo a la base de datos."; return; }
+            if (!r.filas.length) { res.className = "web-res bad"; res.textContent = "Usuario o contraseña incorrectos."; if (prep && /['#]|--/.test(u.value + p.value) && hechas.includes(1)) marcar(2); return; }
+            const f = r.filas[0]; res.className = "web-res ok";
+            res.textContent = `Bienvenido, ${f.usuario} (${f.rol}).` + (r.filas.length > 1 ? ` La consulta devolvió ${r.filas.length} filas y la app tomó la primera.` : "");
+            const legit = USU.some((x) => x.usuario === u.value && x.clave === p.value);
+            if (!legit && !r.preparada && r.filas.some((x) => x.rol === "administrador")) marcar(1);
+          };
+          return [ventana("https://tienda-netlab.test/login", [h("h4", { text: "Inicia sesión" }), u, p, h("button", { cls: "btn", type: "button", text: "Entrar", onclick: entrar }), res]),
+            casilla("Usar consulta preparada (la defensa)", prep, (v) => { prep = v; ver(); res.textContent = ""; }),
+            h("p", { cls: "ctl-l", text: "Así arma el servidor la consulta con lo que escribes:" }), sql];
+        },
+        xss() {
+          const t = h("textarea", { rows: 3, placeholder: "Escribe un comentario…", "aria-label": "Comentario" });
+          const muro = h("div", { cls: "muro" }), info = h("div", { cls: "web-res", "aria-live": "polite" }), fuente = h("pre", { cls: "codigo-sql" });
+          const publicar = () => {
+            const a = W2.analizarComentario(t.value, esc);
+            fuente.textContent = "<div class=\"comentario\">" + a.html + "</div>";
+            const c = h("div", { cls: "comentario" }); c.textContent = t.value; // se muestra siempre como texto: nunca se ejecuta
+            muro.prepend(c);
+            if (a.ejecuta) { info.className = "web-res bad"; info.innerHTML = ""; info.append("🚨 Esto se ejecutaría en el navegador de cada persona que abra la página: ", ...a.hallazgos.map((x) => h("code", { text: `${x.tipo} → ${x.codigo}` })), h("br"), "Con eso un atacante podría robar la sesión (cookie), cambiar la página o enviar peticiones en nombre de la víctima."); marcar(3); }
+            else { info.className = "web-res ok"; info.textContent = a.motivo; if (esc && W2.analizarComentario(t.value, false).ejecuta && hechas.includes(3)) marcar(4); }
+          };
+          return [ventana("https://tienda-netlab.test/producto/7#comentarios", [h("h4", { text: "Router de práctica · Comentarios" }), t, h("button", { cls: "btn", type: "button", text: "Publicar", onclick: publicar }), info, muro]),
+            casilla("Escapar la salida (la defensa)", esc, (v) => { esc = v; }), h("p", { cls: "ctl-l", text: "HTML que la página manda al navegador:" }), fuente];
+        },
+        idor() {
+          const url = h("input", { type: "text", value: "/api/facturas?id=1001", autocapitalize: "off", spellcheck: "false", "aria-label": "Dirección de la petición" });
+          const resp = h("pre", { cls: "codigo-sql" }), info = h("div", { cls: "web-res" });
+          const pedir = () => {
+            const r = W2.pedirFactura(url.value, "estudiante", ctrl);
+            resp.textContent = `HTTP/1.1 ${r.estado} ${{ 200: "OK", 400: "Bad Request", 403: "Forbidden", 404: "Not Found" }[r.estado]}\nContent-Type: application/json\n\n` + JSON.stringify(r.cuerpo, null, 2);
+            if (r.estado === 200 && r.ajena) { info.className = "web-res bad"; info.textContent = "🚨 Estás viendo la factura de otra persona: el servidor solo miró que hubieras iniciado sesión, no que la factura fuera tuya."; marcar(5); }
+            else if (r.estado === 403) { info.className = "web-res ok"; info.textContent = "✓ El servidor comprobó el dueño y te negó el acceso."; if (hechas.includes(5)) marcar(6); }
+            else { info.className = "web-res"; info.textContent = r.estado === 200 ? "Esta es tu factura." : ""; }
+          };
+          return [ventana("https://tienda-netlab.test/mi-cuenta", [h("h4", { text: "Mis facturas · sesión de estudiante" }), h("p", { text: "Tu factura es la 1001. La app la pide así:" }), h("div", { cls: "row" }, [url, h("button", { cls: "btn", type: "button", text: "Enviar", onclick: pedir })]), info]),
+            casilla("Comprobar el dueño en el servidor (la defensa)", ctrl, (v) => { ctrl = v; }), h("p", { cls: "ctl-l", text: "Respuesta del servidor:" }), resp];
+        },
+        pass() {
+          const caja = h("pre", { cls: "codigo-sql" }), info = h("div", { cls: "web-res", "aria-live": "polite" });
+          const clave = h("input", { type: "text", placeholder: "Escribe una contraseña de prueba (no uses una real)", autocapitalize: "off", spellcheck: "false", "aria-label": "Contraseña de prueba" });
+          const medidor = h("div", { cls: "medidor" }, [h("span")]), lect = h("div", { cls: "web-res" });
+          clave.addEventListener("input", () => {
+            const f = W2.fuerza(clave.value); medidor.firstChild.style.width = (clave.value ? 12 + f.nivel * 22 : 0) + "%"; medidor.dataset.n = f.nivel;
+            lect.textContent = clave.value ? `${f.texto} · unos ${f.efectiva} bits${f.enDiccionario ? " (está en la lista de contraseñas comunes)" : ""} · un equipo potente la adivinaría en ${f.tiempo}.` : "";
+            if (f.nivel === 4 && !f.enDiccionario) marcar(8);
+          });
+          W2.hashFiltrado().then((hh) => { caja.textContent = `Filtración de la tienda (hash SHA-256 sin sal):\nmaria : ${hh}`; caja.dataset.h = hh; });
+          const atacar = async () => {
+            info.className = "web-res"; info.textContent = "Probando la lista…";
+            const r = await W2.ataqueDiccionario(caja.dataset.h);
+            info.innerHTML = ""; info.append(h("pre", { cls: "codigo-sql", text: r.intentos.map(([w, x]) => `${x}…  ${w}`).join("\n") }));
+            if (r.encontrada) { info.className = "web-res bad"; info.append(`🚨 Coincide: la contraseña de María era «${r.encontrada}». Bastaron ${r.intentos.length} intentos. Con sal y un hash lento (bcrypt o Argon2) esta lista no habría servido.`); marcar(7); }
+          };
+          return [ventana("https://tienda-netlab.test/filtracion.txt", [h("h4", { text: "Ataque de diccionario" }), caja, h("button", { cls: "btn", type: "button", text: "⚔️ Atacar con diccionario", onclick: atacar }), info]),
+            h("h4", { text: "Medidor de contraseñas" }), clave, medidor, lect];
+        },
+      };
+      function pintarPest() { tabs.innerHTML = ""; for (const [id, t] of PEST) tabs.append(h("button", { type: "button", role: "tab", "aria-pressed": String(id === pest), text: t, onclick: () => { pest = id; pintarPest(); } })); cuerpo.innerHTML = ""; cuerpo.append(...vistas[pest]()); }
+      function pintarMis() {
+        lista.innerHTML = ""; let actual = -1;
+        W2.MISIONES.forEach((m, i) => { const ok = hechas.includes(m.n); if (!ok && actual < 0) actual = i; lista.append(h("li", { cls: ok ? "hecha" : i === actual ? "actual" : "" }, [h("span", { cls: "mis-ico", text: ok ? "✓" : String(m.n) }), h("span", { text: m.titulo })])); });
+        pista.hidden = !verPista || actual < 0;
+        pista.textContent = actual >= 0 ? "Pista para la misión " + W2.MISIONES[actual].n + ":\n" + W2.MISIONES[actual].pista : "";
+        if (actual < 0) lista.append(h("li", { cls: "fin", text: "🏆 ¡Laboratorio completo! Atacaste cuatro fallos clásicos y aplicaste la defensa de cada uno." }));
+      }
+      pintarPest(); pintarMis();
       return () => {};
     } },
 
